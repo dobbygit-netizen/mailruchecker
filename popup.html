@@ -15,11 +15,16 @@
     <span id="badge" class="badge">0</span>
   </div>
 
+  <div class="add-account-section">
+    <input type="email" id="new-account-email" placeholder="Введите email (например, user@mail.ru)" />
+    <button id="btn-add-account" class="btn primary">Добавить аккаунт</button>
+    <div id="email-error" class="error-message"></div>
+  </div>
+
   <div id="accounts-list" class="accounts-list"></div>
   <div id="messages-list" class="messages-list"></div>
 
   <div class="controls">
-    <button id="btn-add" class="btn primary">Добавить аккаунт</button>
     <button id="btn-refresh" class="btn secondary">Обновить</button>
     <button id="btn-mark-all" class="btn secondary">Прочитать всё</button>
   </div>
