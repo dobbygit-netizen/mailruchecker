@@ -3,6 +3,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const badgeEl = document.getElementById('badge');
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
+  const searchInputEl = document.getElementById('search-input');
+  const filterAccountEl = document.getElementById('filter_account');
   const newAccountEmailEl = document.getElementById('new-account-email');
   const btnAddAccount = document.getElementById('btn-add-account');
   const btnRefresh = document.getElementById('btn-refresh');
@@ -34,17 +36,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     emailErrorEl.style.display = 'none';
   }
 
+  // Filter messages based on account and search query
+  const filteredMessages = (cache, selectedAccount, query) => {
+    const allMessages = Object.values(cache).flat();
+    const queryLower = query.toLowerCase();
+    
+    return allMessages.filter(message => {
+      // If "all" selected, no account filter
+      if (selectedAccount === 'all' || selectedAccount === message.account) {
+        return (
+          message.subject.toLowerCase().includes(queryLower) ||
+          message.from.toLowerCase().includes(queryLower) ||
+          (queryLower === '' && message.account) // Show all if query empty
+        );
+      }
+      return false;
+    });
+  };
+
+  // Generate HTML for a single message
+  function createMessageElement(message) {
+    const item = document.createElement('div');
+    item.className = 'message-item';
+    item.innerHTML = `
+      <div class="msg-header">
+        <span class="msg-from">${message.from}</span>
+        <span class="msg-subject">${message.subject}</span>
+      </div>
+      <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
+      <button class="msg-mark btn small" data-href="${message.link}">✓</button>
+    `;
+    return item;
+  }
+
   async function render() {
     try {
       const { accounts = [], cache = {} } = await chrome.runtime.sendMessage({ type: 'getState' });
-
-      // Бейдж
+      
+      // Update badge
       let total = 0;
       for (const email in cache) total += cache[email]?.length || 0;
       badgeEl.textContent = total > 999 ? '999+' : total;
       badgeEl.classList.toggle('empty', total === 0);
 
-      // Аккаунты
+      // Accounts list
       accountsListEl.innerHTML = '';
       accounts.forEach(acc => {
         const email = typeof acc === 'string' ? acc : acc.email;
@@ -54,31 +89,51 @@ document.addEventListener('DOMContentLoaded', async () => {
         accountsListEl.appendChild(div);
       });
 
-      // Сообщения (последний аккаунт или все)
-      messagesListEl.innerHTML = '';
-      const lastEmail = accounts[accounts.length - 1]?.email || Object.keys(cache)[0];
-      const msgs = cache[lastEmail] || [];
-
-      if (msgs.length === 0) {
-        messagesListEl.innerHTML = '<div class="empty">Нет непрочитанных</div>';
-        return;
+      // Determine current selection
+      const selectedAccount = filterAccountEl.value;
+      const searchQuery = searchInputEl.value.trim().toLowerCase();
+      
+      // Generate filtered messages
+      let messagesToDisplay = [];
+      if (selectedAccount === 'all') {
+        // Aggregate all messages from all accounts
+        messagesToDisplay = Object.values(cache).flat();
+      } else {
+        // Show messages from selected account
+        const selectedEmail = selectedAccount.toLowerCase();
+        const accountMessages = Object.entries(cache).find(([email]) => email.toLowerCase() === selectedEmail)?.[1] || [];
+        messagesToDisplay = selectedMessages || [];
       }
+      
+      // Apply search filter
+      const filteredMessagesArr = querySearch ? filteredMessages(cache, selectedAccount, searchQuery) : messagesToDisplay;
+      
+      // If search query is empty and we want all messages, use all messages
+      const displayMessages = querySearch ? filteredMessagesArr : messagesToDisplay;
 
-      msgs.slice(0, 10).forEach(m => {
-        const item = document.createElement('div');
-        item.className = 'message-item';
-        item.innerHTML = `
+      // Display messages with skeleton loading states
+      const displayMessageElements = displayMessages.map(message => {
+        const el = document.createElement('div');
+        el.className = 'message-item';
+        el.innerHTML = `
           <div class="msg-header">
-            <span class="msg-from">${m.from}</span>
-            <span class="msg-subject">${m.subject}</span>
+            <span class="msg-from">${message.from}</span>
+            <span class="msg-subject">${message.subject}</span>
           </div>
-          <a href="${m.link}" target="_blank" class="msg-link">Открыть</a>
-          <button class="msg-mark btn small" data-href="${m.link}">✓</button>
+          <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
+          <button class="msg-mark btn small" data-href="${message.link}">✓</button>
         `;
-        messagesListEl.appendChild(item);
+        return el;
       });
 
-      // Обработчики пометки одного письма
+      // Clear and append messages
+      messagesListEl.innerHTML = querySearch && messagesToDisplay.length === 0 
+        ? '<div class="no-results">Ничего не найдено</div>' 
+        : '';
+      
+      messagesListEl.append(...displayMessageElements);
+
+      // Process mark-read buttons
       document.querySelectorAll('.msg-mark').forEach(btn => {
         btn.onclick = async (e) => {
           e.preventDefault();
@@ -93,6 +148,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // Initialize event listeners
+  searchInputEl?.addEventListener('input', () => render());
+  filterAccountEl?.addEventListener('change', () => render());
+
+  // Initial render
+  render();
+
+  // Account management handlers
   btnAddAccount?.addEventListener('click', async () => {
     const email = newAccountEmailEl.value.trim().toLowerCase();
     clearError();
