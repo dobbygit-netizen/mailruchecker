@@ -31,13 +31,109 @@ chrome.alarms.onAlarm.addListener((a) => {
   if (a?.name === "mailru.check") pollAll();
 });
 
+// ---------------- CACHE SYSTEM WITH 60-SECOND TTL ----------------
+const CACHE_TTL_MS = 60 * 1000; // 60 seconds
+
+function getCacheKey(email) {
+  return `cache-messages:${email}`;
+}
+
+function isCacheFresh(cacheData) {
+  if (!cacheData) return false;
+  const age = Date.now() - cacheData.timestamp;
+  return age < CACHE_TTL_MS;
+}
+
+async function getCachedData(email) {
+  try {
+    const { [LAST_MESSAGES_KEY]: cache = {} } = await chrome.storage.local.get(LAST_MESSAGES_KEY);
+    const key = getCacheKey(email);
+    const cacheEntry = cache[key];
+    
+    if (isCacheFresh(cacheEntry)) {
+      return { success: true, data: cacheEntry };
+    }
+    return { success: false };
+  } catch (e) {
+    console.error('Cache error:', e);
+    return { success: false };
+  }
+}
+
+async function storeCachedData(email, data) {
+  try {
+    const key = getCacheKey(email);
+    const cacheData = {
+      data,
+      timestamp: Date.now()
+    };
+    
+    const cacheResult = await chrome.storage.local.get(LAST_MESSAGES_KEY);
+    const cacheEntry = { ...cacheResult[LAST_MESSAGES_KEY], [key]: cacheData };
+    
+    await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: cacheEntry });
+    return true;
+  } catch (e) {
+    console.error('Cache store error:', e);
+    return false;
+  }
+}
+
+// Load cached data at startup for efficiency
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.alarms.create("mailru.check", {
+    periodInMinutes: POLL_PERIOD_MINUTES,
+    delayInMinutes: 0,
+  });
+  pollAll();
+});
+chrome.runtime.onStartup.addListener(() => {
+  chrome.alarms.create("mailru.check", {
+    periodInMinutes: POLL_PERIOD_MINUTES,
+    delayInMinutes: 0,
+  });
+  pollAll();
+});
+  } catch (e) {
+    console.error('Failed to initialize cache', e);
+  }
+  
+  chrome.alarms.create("mailru.check", {
+    periodInMinutes: POLL_PERIOD_MINUTES,
+    delayInMinutes: 0.1,
+  });
+  pollAll();
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  const initialCache = {};
+  initialCache[getCacheKey('default_email') || ''] = { 
+    data: { count: 0, messages: [] }, 
+    timestamp: Date.now() 
+  };
+  
+  try {
+    await chrome.storage.local.set({
+      [LAST_MESSAGES_KEY]: initialCache
+    });
+  } catch (e) {
+    console.error('Failed to initialize cache', e);
+  }
+  
+  chrome.alarms.create("mailru.check", {
+    periodInMinutes: POLL_PERIOD_MINUTES,
+    delayInMinutes: 0.1,
+  });
+  pollAll();
+});
+
 // ---- Core polling ----
 async function pollAll() {
   let hadError = false;
-
+  
   try {
     const { [ACCOUNTS_KEY]: accounts = [] } = await chrome.storage.local.get(ACCOUNTS_KEY);
-
+    
     if (!accounts.length) {
       console.error("pollAll error: нет подключенных аккаунтов");
       await chrome.action.setBadgeText({ text: "" });
@@ -45,27 +141,41 @@ async function pollAll() {
       await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: {} });
       return;
     }
-
+    
     let totalUnread = 0;
     const byEmail = {};
-
+    
     for (const acc of accounts) {
       const email = typeof acc === "string" ? acc : acc.email;
       if (!email) continue;
-
+      
       try {
-        const { count, messages } = await fetchUnreadList(email);
-        byEmail[email] = messages || [];
-        totalUnread += typeof count === "number" ? count : messages?.length || 0;
-      } catch (e) {
-        console.error("pollAll error для аккаунта", email, ":", e);
+        const cacheCheck = await getCachedData(email);
+        
+        if (cacheCheck.success) {
+          // Use cached data
+          const cached = cacheCheck.data;
+          byEmail[email] = cached.messages || [];
+          // Still need to track potentially stale cache for cleanup
+        } else {
+          // Cache miss - fetch fresh data
+          const { count, messages } = await fetchUnreadList(email);
+          
+          // Store in cache
+          await storeCachedData(email, { count, messages });
+          
+          byEmail[email] = messages || [];
+          totalUnread += count;
+        }
+      } catch (fetchError) {
+        console.error("pollAll error для аккаунта", email, ":", fetchError);
         byEmail[email] = [];
         hadError = true;
       }
     }
-
+    
     await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: byEmail });
-
+    
     // ---------- БЕЙДЖ И ИКОНКА ----------
     if (hadError) {
       console.error("pollAll error: не удалось подключиться к mail.ru");
