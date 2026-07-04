@@ -15,17 +15,15 @@
   },
   "permissions": [
     "alarms",
-    "storage",
     "cookies",
-    "tabs",
-    "scripting"
+    "storage",
+    "tabs"
   ],
   "host_permissions": [
-    "https://e.mail.ru/*",
-    "https://mailru-checker-api.e.mail.ru/*",
-    "https://portal.mail.ru/*"
+    "https://*.mail.ru/*"
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "service-worker.js",
+    "type": "module"
   }
 }
