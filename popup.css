@@ -100,6 +100,39 @@ body {
 .msg-from { 
   font-weight: 500; 
   color: var(--text-primary); 
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 600;
+}
+.msg-timestamp {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.msg-timestamp {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-left: 8px;
+  white-space: nowrap;
+}
+.msg-timestamp {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  margin-left: 8px;
+  white-space: nowrap;
 }
 .msg-subject { 
   color: var(--text-secondary); 

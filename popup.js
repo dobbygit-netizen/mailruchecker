@@ -54,20 +54,54 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   };
 
-  // Generate HTML for a single message
-  function createMessageElement(message) {
-    const item = document.createElement('div');
-    item.className = 'message-item';
-    item.innerHTML = `
-      <div class="msg-header">
-        <span class="msg-from">${message.from}</span>
-        <span class="msg-subject">${message.subject}</span>
-      </div>
-      <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
-      <button class="msg-mark btn small" data-href="${message.link}">✓</button>
-    `;
-    return item;
-  }
+// Generate HTML for a single message with avatar and timestamp
+function createMessageElement(message) {
+  const item = document.createElement('div');
+  item.className = 'message-item';
+  item.innerHTML = `
+    <div class="msg-header">
+      <span class="msg-from">
+        <span class="avatar" aria-label="Avatar for ${message.from}">${generateAvatarInitials(message.from)}</span>
+        <span>${message.from}</span>
+      </span>
+      <span class="msg-timestamp" aria-label="Message timestamp">${formatRelativeTime(message.timestamp)}</span>
+      <span>${message.subject}</span>
+    </div>
+    <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
+    <button class="msg-mark btn small" data-href="${message.link}">✓</button>
+  `;
+  return item;
+}
+
+// Generate avatar initials from name/email
+function generateAvatarInitials(text) {
+  const [first, last] = text.split(' ').slice(0, 2);
+  if (!first && !last) return '';
+  const initials = (first ? first[0] : '') + (last ? last[0] : '');
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  ctx.font = 'bold 16px Arial';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff';
+  ctx.fillText(initials, 2, 18);
+  return canvas.toDataURL();
+}
+
+// Format timestamp relative to now
+function formatRelativeTime(timestamp) {
+  const then = new Date(timestamp);
+  const now = new Date();
+  const diffMs = now - then;
+  const diffSec = Math.round(diffMs / 1000);
+  
+  if (diffSec < 60) return 'только что';
+  const diffMin = Math.round(diffSec / 60);
+  if (diffMin < 60) return `${diffMin} мин. назад`;
+  const diffHrs = Math.round(diffMin / 60);
+  if (diffHrs < 24) return `${diffHrs} час. назад`;
+  const diffDays = Math.round(diffHrs / 24);
+  return `${diffDays} дн. назад`;
+}
 
   async function render() {
     try {
@@ -102,36 +136,30 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Show messages from selected account
         const selectedEmail = selectedAccount.toLowerCase();
         const accountMessages = Object.entries(cache).find(([email]) => email.toLowerCase() === selectedEmail)?.[1] || [];
-        messagesToDisplay = selectedMessages || [];
+        messagesToDisplay = accountMessages || [];
       }
       
-      // Apply search filter
-      const filteredMessagesArr = querySearch ? filteredMessages(cache, selectedAccount, searchQuery) : messagesToDisplay;
-      
-      // If search query is empty and we want all messages, use all messages
-      const displayMessages = querySearch ? filteredMessagesArr : messagesToDisplay;
-
-      // Display messages with skeleton loading states
-      const displayMessageElements = displayMessages.map(message => {
-        const el = document.createElement('div');
-        el.className = 'message-item';
-        el.innerHTML = `
-          <div class="msg-header">
-            <span class="msg-from">${message.from}</span>
-            <span class="msg-subject">${message.subject}</span>
-          </div>
-          <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
-          <button class="msg-mark btn small" data-href="${message.link}">✓</button>
-        `;
-        return el;
-      });
-
-      // Clear and append messages
-      messagesListEl.innerHTML = querySearch && messagesToDisplay.length === 0 
-        ? '<div class="no-results">Ничего не найдено</div>' 
-        : '';
-      
-      messagesListEl.append(...displayMessageElements);
+// Apply search filter
+       const filteredMessagesArr = searchQuery ? filteredMessages(cache, selectedAccount, searchQuery) : messagesToDisplay;
+       
+       // If search query is empty and we want all messages, use all messages
+       const displayMessages = filteredMessagesArr;
+       
+       // Hide skeleton group when data is ready
+       const skeletonGroup = document.querySelector('.skeleton-group');
+       if (skeletonGroup) {
+         skeletonGroup.style.display = 'none';
+       }
+       
+       // Display messages
+       const displayMessageElements = displayMessages.map(createMessageElement);
+       
+       // Clear and append messages
+       messagesListEl.innerHTML = querySearch && messagesToDisplay.length === 0 
+         ? '<div class="no-results">Ничего не найдено</div>' 
+         : '';
+       
+       messagesListEl.append(...displayMessageElements);
 
       // Process mark-read buttons
       document.querySelectorAll('.msg-mark').forEach(btn => {
@@ -169,7 +197,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btnAddAccount.disabled = true;
     btnAddAccount.textContent = 'Добавление...';
 
-    const response = await chrome.runtime.sendMessage({ type: 'addAccount', email });
+    console.log('Adding account:', email);
 
     if (response.ok) {
       newAccountEmailEl.value = '';

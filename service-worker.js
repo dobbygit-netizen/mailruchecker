@@ -20,13 +20,6 @@ chrome.runtime.onInstalled.addListener(() => {
   });
   pollAll();
 });
-chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0.1,
-  });
-  pollAll();
-});
 chrome.alarms.onAlarm.addListener((a) => {
   if (a?.name === "mailru.check") pollAll();
 });
@@ -80,39 +73,14 @@ async function storeCachedData(email, data) {
 }
 
 // Load cached data at startup for efficiency
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0,
-  });
-  pollAll();
-});
-chrome.runtime.onStartup.addListener(() => {
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0,
-  });
-  pollAll();
-});
-  } catch (e) {
-    console.error('Failed to initialize cache', e);
-  }
-  
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0.1,
-  });
-  pollAll();
-});
-
 chrome.runtime.onStartup.addListener(async () => {
-  const initialCache = {};
-  initialCache[getCacheKey('default_email') || ''] = { 
-    data: { count: 0, messages: [] }, 
-    timestamp: Date.now() 
-  };
-  
   try {
+    const initialCache = {};
+    initialCache[getCacheKey('default_email') || ''] = { 
+      data: { count: 0, messages: [] }, 
+      timestamp: Date.now() 
+    };
+    
     await chrome.storage.local.set({
       [LAST_MESSAGES_KEY]: initialCache
     });
@@ -122,7 +90,7 @@ chrome.runtime.onStartup.addListener(async () => {
   
   chrome.alarms.create("mailru.check", {
     periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0.1,
+    delayInMinutes: 0.1
   });
   pollAll();
 });
@@ -244,13 +212,14 @@ async function fetchUnreadList(email) {
       const j = await r.json().catch(() => ({}));
       const arr = j?.body || j?.data || j?.items || j?.messages || [];
       if (Array.isArray(arr)) {
-        list = arr.map((m) => ({
-          id: m.id || m.mid || m.message_id || m.msgid || "",
-          subject: m.subject || m.subj || "(без темы)",
-          from: normalizeFrom(m),
-          link: buildMessageLink(m),
-          fid: String(m.fid ?? m.folder_id ?? m.folder ?? "5"),
-        }));
+list = arr.map((m) => ({
+           id: m.id || m.mid || m.message_id || m.msgid || "",
+           subject: m.subject || m.subj || "(без темы)",
+           from: normalizeFrom(m),
+           link: buildMessageLink(m),
+           fid: String(m.fid ?? m.folder_id ?? m.folder ?? "5"),
+           timestamp: Date.now()
+         }));
         count = list.length;
       }
     }
