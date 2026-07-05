@@ -123,8 +123,8 @@ async function pollAll() {
         if (cacheCheck.success) {
           // Use cached data
           const cached = cacheCheck.data;
-          byEmail[email] = cached.messages || [];
-          // Still need to track potentially stale cache for cleanup
+          byEmail[email] = cached.data?.messages || [];
+          totalUnread += cached.data?.count || byEmail[email].length;
         } else {
           // Cache miss - fetch fresh data
           const { count, messages } = await fetchUnreadList(email);
@@ -241,6 +241,17 @@ list = arr.map((m) => ({
     } catch (e) {
       console.warn("NaviData fallback error", e);
     }
+  }
+
+  if (count > 0 && list.length === 0) {
+    list = [{
+      id: "placeholder",
+      subject: `${count} непрочитанных писем`,
+      from: "",
+      link: "https://e.mail.ru/messages/inbox/",
+      fid: "5",
+      timestamp: Date.now()
+    }];
   }
 
   return { count, messages: list };

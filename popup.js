@@ -155,9 +155,9 @@ function formatRelativeTime(timestamp) {
        const displayMessageElements = displayMessages.map(createMessageElement);
        
        // Clear and append messages
-       messagesListEl.innerHTML = querySearch && messagesToDisplay.length === 0 
-         ? '<div class="no-results">Ничего не найдено</div>' 
-         : '';
+        messagesListEl.innerHTML = searchQuery && messagesToDisplay.length === 0 
+          ? '<div class="no-results">Ничего не найдено</div>' 
+          : '';
        
        messagesListEl.append(...displayMessageElements);
 
@@ -197,13 +197,16 @@ function formatRelativeTime(timestamp) {
     btnAddAccount.disabled = true;
     btnAddAccount.textContent = 'Добавление...';
 
-    console.log('Adding account:', email);
-
-    if (response.ok) {
-      newAccountEmailEl.value = '';
-      render();
-    } else {
-      showError(response.error || 'Ошибка при добавлении аккаунта');
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'addAccount', email });
+      if (response.ok) {
+        newAccountEmailEl.value = '';
+        render();
+      } else {
+        showError(response.error || 'Ошибка при добавлении аккаунта');
+      }
+    } catch (e) {
+      showError('Ошибка при добавлении аккаунта');
     }
 
     btnAddAccount.disabled = false;
