@@ -275,6 +275,7 @@ async function openHiddenTab(url) {
 }
 
 function waitForSelector(tabId, selector, timeout = 10000) {
+  if (!tabId) return Promise.reject(new Error("tabId is undefined"));
   return chrome.scripting.executeScript({
     target: { tabId },
     func: (selector, timeout) => {
@@ -388,11 +389,14 @@ async function markAllReadInList(url) {
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   (async () => {
     try {
-      if (msg.type === "getState") {
-        const { [ACCOUNTS_KEY]: accounts = [] } = await chrome.storage.local.get(ACCOUNTS_KEY);
-        const { [LAST_MESSAGES_KEY]: cache = {} } = await chrome.storage.local.get(LAST_MESSAGES_KEY);
-        sendResponse({ accounts, cache });
-      } else if (msg.type === "markRead") {
+if (msg.type === "getState") {
+         const { [ACCOUNTS_KEY]: accounts = [] } = await chrome.storage.local.get(ACCOUNTS_KEY);
+         const { [LAST_MESSAGES_KEY]: cache = {} } = await chrome.storage.local.get(LAST_MESSAGES_KEY);
+         sendResponse({ accounts, cache });
+       } else if (msg.type === "FORCE_CHECK") {
+         await pollAll();
+         sendResponse({ ok: true });
+       } else if (msg.type === "markRead") {
         try {
           if (msg.href) {
             await markOneMessageRead(msg.href);

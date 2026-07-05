@@ -17,7 +17,8 @@
     "alarms",
     "cookies",
     "storage",
-    "tabs"
+    "tabs",
+    "scripting"
   ],
   "host_permissions": [
     "https://*.mail.ru/*"
