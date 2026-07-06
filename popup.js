@@ -4,7 +4,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
   const searchInputEl = document.getElementById('search-input');
-  const filterAccountEl = document.getElementById('filter_account');
   const newAccountEmailEl = document.getElementById('new-account-email');
   const btnAddAccount = document.getElementById('btn-add-account');
   const btnRefresh = document.getElementById('btn-refresh');
@@ -35,24 +34,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     emailErrorEl.textContent = '';
     emailErrorEl.style.display = 'none';
   }
-
-  // Filter messages based on account and search query
-  const filteredMessages = (cache, selectedAccount, query) => {
-    const allMessages = Object.values(cache).flat();
-    const queryLower = query.toLowerCase();
-    
-    return allMessages.filter(message => {
-      // If "all" selected, no account filter
-      if (selectedAccount === 'all' || selectedAccount === message.account) {
-        return (
-          message.subject.toLowerCase().includes(queryLower) ||
-          message.from.toLowerCase().includes(queryLower) ||
-          (queryLower === '' && message.account) // Show all if query empty
-        );
-      }
-      return false;
-    });
-  };
 
 // Generate HTML for a single message with avatar and timestamp
 function createMessageElement(message) {
@@ -123,27 +104,18 @@ function formatRelativeTime(timestamp) {
         accountsListEl.appendChild(div);
       });
 
-      // Determine current selection
-      const selectedAccount = filterAccountEl.value;
       const searchQuery = searchInputEl.value.trim().toLowerCase();
       
-      // Generate filtered messages
-      let messagesToDisplay = [];
-      if (selectedAccount === 'all') {
-        // Aggregate all messages from all accounts
-        messagesToDisplay = Object.values(cache).flat();
-      } else {
-        // Show messages from selected account
-        const selectedEmail = selectedAccount.toLowerCase();
-        const accountMessages = Object.entries(cache).find(([email]) => email.toLowerCase() === selectedEmail)?.[1] || [];
-        messagesToDisplay = accountMessages || [];
-      }
+      // Aggregate all messages from all accounts
+      let messagesToDisplay = Object.values(cache).flat();
       
-// Apply search filter
-       const filteredMessagesArr = searchQuery ? filteredMessages(cache, selectedAccount, searchQuery) : messagesToDisplay;
-       
-       // If search query is empty and we want all messages, use all messages
-       const displayMessages = filteredMessagesArr;
+      // Apply search filter
+      const displayMessages = searchQuery
+        ? messagesToDisplay.filter(message =>
+            message.subject.toLowerCase().includes(searchQuery) ||
+            message.from.toLowerCase().includes(searchQuery)
+          )
+        : messagesToDisplay;
        
        // Hide skeleton group when data is ready
        const skeletonGroup = document.querySelector('.skeleton-group');
@@ -178,7 +150,6 @@ function formatRelativeTime(timestamp) {
 
   // Initialize event listeners
   searchInputEl?.addEventListener('input', () => render());
-  filterAccountEl?.addEventListener('change', () => render());
 
   // Initial render
   render();

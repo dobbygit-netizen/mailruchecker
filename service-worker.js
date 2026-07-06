@@ -12,6 +12,7 @@ const WAIT_PANEL_MS     = 10000;
 
 const ACCOUNTS_KEY = "accounts";
 const LAST_MESSAGES_KEY = "lastMessages";
+const CACHE_STORAGE_KEY = "cache-messages";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("mailru.check", {
@@ -39,9 +40,9 @@ function isCacheFresh(cacheData) {
 
 async function getCachedData(email) {
   try {
-    const { [LAST_MESSAGES_KEY]: cache = {} } = await chrome.storage.local.get(LAST_MESSAGES_KEY);
+    const cache = await chrome.storage.local.get(CACHE_STORAGE_KEY);
     const key = getCacheKey(email);
-    const cacheEntry = cache[key];
+    const cacheEntry = cache[CACHE_STORAGE_KEY]?.[key];
     
     if (isCacheFresh(cacheEntry)) {
       return { success: true, data: cacheEntry };
@@ -61,10 +62,10 @@ async function storeCachedData(email, data) {
       timestamp: Date.now()
     };
     
-    const cacheResult = await chrome.storage.local.get(LAST_MESSAGES_KEY);
-    const cacheEntry = { ...cacheResult[LAST_MESSAGES_KEY], [key]: cacheData };
+    const cacheResult = await chrome.storage.local.get(CACHE_STORAGE_KEY);
+    const cacheEntry = { ...(cacheResult[CACHE_STORAGE_KEY] || {}), [key]: cacheData };
     
-    await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: cacheEntry });
+    await chrome.storage.local.set({ [CACHE_STORAGE_KEY]: cacheEntry });
     return true;
   } catch (e) {
     console.error('Cache store error:', e);
@@ -82,17 +83,20 @@ chrome.runtime.onStartup.addListener(async () => {
     };
     
     await chrome.storage.local.set({
-      [LAST_MESSAGES_KEY]: initialCache
+      [LAST_MESSAGES_KEY]: {}
     });
+    await chrome.storage.local.set({
+      [CACHE_STORAGE_KEY]: initialCache
+    });
+    
+    chrome.alarms.create("mailru.check", {
+      periodInMinutes: POLL_PERIOD_MINUTES,
+      delayInMinutes: 0.1
+    });
+    await pollAll();
   } catch (e) {
-    console.error('Failed to initialize cache', e);
+    console.error('Failed to initialize/poll on startup', e);
   }
-  
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0.1
-  });
-  pollAll();
 });
 
 // ---- Core polling ----
@@ -213,15 +217,16 @@ async function fetchUnreadList(email) {
       const arr = j?.body || j?.data || j?.items || j?.messages || [];
       if (Array.isArray(arr)) {
 list = arr.map((m) => ({
-           id: m.id || m.mid || m.message_id || m.msgid || "",
-           subject: m.subject || m.subj || "(без темы)",
-           from: normalizeFrom(m),
-           link: buildMessageLink(m),
-           fid: String(m.fid ?? m.folder_id ?? m.folder ?? "5"),
-           timestamp: Date.now()
-         }));
-        count = list.length;
-      }
+            id: m.id || m.mid || m.message_id || m.msgid || "",
+            subject: m.subject || m.subj || "(без темы)",
+            from: normalizeFrom(m),
+            link: buildMessageLink(m),
+            fid: String(m.fid ?? m.folder_id ?? m.folder ?? "5"),
+            account: email,
+            timestamp: Date.now()
+          }));
+         count = list.length;
+       }
     }
   } catch (e) {
     console.warn("fetchUnreadList list error", e);
