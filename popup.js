@@ -3,7 +3,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const badgeEl = document.getElementById('badge');
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
-  const searchInputEl = document.getElementById('search-input');
   const newAccountEmailEl = document.getElementById('new-account-email');
   const btnAddAccount = document.getElementById('btn-add-account');
   const btnRefresh = document.getElementById('btn-refresh');
@@ -104,18 +103,8 @@ function formatRelativeTime(timestamp) {
         accountsListEl.appendChild(div);
       });
 
-      const searchQuery = searchInputEl.value.trim().toLowerCase();
-      
       // Aggregate all messages from all accounts
-      let messagesToDisplay = Object.values(cache).flat();
-      
-      // Apply search filter
-      const displayMessages = searchQuery
-        ? messagesToDisplay.filter(message =>
-            message.subject.toLowerCase().includes(searchQuery) ||
-            message.from.toLowerCase().includes(searchQuery)
-          )
-        : messagesToDisplay;
+      const messagesToDisplay = Object.values(cache).flat();
        
        // Hide skeleton group when data is ready
        const skeletonGroup = document.querySelector('.skeleton-group');
@@ -123,15 +112,13 @@ function formatRelativeTime(timestamp) {
          skeletonGroup.style.display = 'none';
        }
        
-       // Display messages
-       const displayMessageElements = displayMessages.map(createMessageElement);
-       
-       // Clear and append messages
-        messagesListEl.innerHTML = searchQuery && messagesToDisplay.length === 0 
-          ? '<div class="no-results">Ничего не найдено</div>' 
-          : '';
-       
-       messagesListEl.append(...displayMessageElements);
+        // Display messages
+        const displayMessageElements = messagesToDisplay.map(createMessageElement);
+        
+        // Clear and append messages
+        messagesListEl.innerHTML = '';
+        
+        messagesListEl.append(...displayMessageElements);
 
       // Process mark-read buttons
       document.querySelectorAll('.msg-mark').forEach(btn => {
@@ -149,7 +136,6 @@ function formatRelativeTime(timestamp) {
   }
 
   // Initialize event listeners
-  searchInputEl?.addEventListener('input', () => render());
 
   // Initial render
   render();

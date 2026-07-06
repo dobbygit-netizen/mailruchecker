@@ -122,18 +122,6 @@ body {
   margin-left: 8px;
   white-space: nowrap;
 }
-.msg-timestamp {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-left: 8px;
-  white-space: nowrap;
-}
-.msg-timestamp {
-  font-size: 11px;
-  color: var(--text-tertiary);
-  margin-left: 8px;
-  white-space: nowrap;
-}
 .msg-subject { 
   color: var(--text-secondary); 
   white-space: nowrap;
@@ -289,62 +277,4 @@ body {
 .message-skeleton {
   padding: 10px;
   border-bottom: 1px solid var(--border-color);
-}
-
-/* Search Container */
-.search-container {
-  margin-bottom: 12px;
-  padding: 10px;
-  background: var(--secondary-bg);
-  border-radius: 8px;
-  border: 1px solid var(--border-color);
-  display: flex;
-  gap: 8px;
-  align-items: center;
-}
-.search-container input[type="text"] {
-  flex: 1;
-  padding: 8px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  font-size: 13px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-.search-container input[type="text"]:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px rgba(0, 95, 249, 0.15);
-}
-.search-container select {
-  padding: 6px 10px;
-  border: 1px solid var(--border-color);
-  border-radius: 4px;
-  font-size: 12px;
-  background: #fff;
-  cursor: pointer;
-}
-.search-container select:focus {
-  outline: none;
-  border-color: var(--primary);
-}
-
-/* Messages list with filters */
-.messages-list.filters-enabled {
-  padding-top: 6px;
-  border-top: 1px solid var(--border-color);
-}
-.filters-enabled .message-item {
-  opacity: 0.9;
-}
-.filters-enabled .message-item.highlighted {
-  background: #fff3cd;
-  border-left: 3px solid var(--primary);
-}
-
-/* No results styling */
-.no-results {
-  text-align: center;
-  color: var(--text-tertiary);
-  padding: 20px 0;
-  font-size: 13px;
 }
