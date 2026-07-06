@@ -1,0 +1,30 @@
+/* scrollbar.css — MailCheckerPlus-inspired custom scrollbar */
+
+::-webkit-scrollbar {
+    width: var(--scrollbar-width);
+    height: var(--scrollbar-width);
+    background-color: transparent;
+    padding-left: 2px;
+}
+
+::-webkit-scrollbar-button:start:decrement,
+::-webkit-scrollbar-button:end:increment {
+    height: 0px;
+    display: block;
+    background-color: transparent;
+}
+
+::-webkit-scrollbar-track-piece {
+    background-color: transparent;
+    border-radius: var(--scrollbar-radius);
+}
+
+::-webkit-scrollbar-thumb:vertical {
+    height: 50px;
+    background-color: var(--scrollbar-color);
+    border-radius: var(--scrollbar-radius);
+}
+
+::-webkit-scrollbar-thumb:horizontal {
+    visibility: hidden;
+}

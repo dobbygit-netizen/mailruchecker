@@ -1,0 +1,122 @@
+/* general.css — MailCheckerPlus-inspired baseline */
+
+:root {
+  --popup-width: 500px;
+  --content-max-height: 400px;
+
+  --bg-body: #f5f5f5;
+  --bg-card: #ffffff;
+  --text-primary: #222222;
+  --text-secondary: #555555;
+  --text-tertiary: #666666;
+  --border-color: #bbbbbb;
+
+  --link-color: #7799bb;
+  --link-color-visited: #7799bb;
+
+  --error-color: #dc3545;
+
+  --indicator-0: #79B;
+  --indicator-1: #ec5f65;
+  --indicator-2: #eadf30;
+  --indicator-3: #60b579;
+
+  --scrollbar-width: 10px;
+  --scrollbar-color: #7799bb;
+  --scrollbar-radius: 4px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+
+  --font-family: Arial, sans-serif;
+  --font-size-base: 80%;
+}
+
+html[data-theme='dark'] {
+  --bg-body: #1e1e1e;
+  --bg-card: #2a2a2a;
+  --text-primary: #e6e6e6;
+  --text-secondary: #b8b8b8;
+  --text-tertiary: #999999;
+  --border-color: #3d3d3d;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  position: relative;
+  width: var(--popup-width);
+}
+
+body {
+  font-family: var(--font-family);
+  font-size: var(--font-size-base);
+  background: var(--bg-body);
+  color: var(--text-primary);
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+img {
+  vertical-align: text-top;
+  max-width: 100%;
+}
+
+a {
+  color: var(--link-color);
+  text-decoration: none;
+  border-bottom: 1px dotted var(--link-color);
+}
+
+a:hover {
+  border-bottom-style: solid;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+  font-size: inherit;
+  cursor: pointer;
+}
+
+input {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+#content {
+  width: 100%;
+  float: left;
+  padding-right: 3px;
+  margin-top: 5px;
+  max-height: var(--content-max-height);
+  overflow: scroll;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}

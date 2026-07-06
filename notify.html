@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MailRU Checker — уведомление</title>
+  <link rel="stylesheet" href="general.css">
+  <link rel="stylesheet" href="scrollbar.css">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <div class="logo" role="img" aria-label="MailRU Checker">
+      <img src="img/16_activ.png" alt="MailRU icon">
+      <span>Новые письма</span>
+    </div>
+    <span id="badge" class="badge" aria-live="polite" aria-label="unread messages count">0</span>
+  </div>
+
+  <div id="content">
+    <div id="messages-list" class="messages-list" aria-live="polite" aria-label="Messages list">
+      <div class="skeleton-group">
+        <div class="message-skeleton skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-subject"></div>
+        </div>
+        <div class="message-skeleton skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-subject"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <a href="https://e.mail.ru/messages/inbox/" target="_blank" class="btn primary" style="display:block;text-align:center;">Открыть почту</a>
+  </div>
+
+  <div class="footer" aria-label="Footer">MailRU Checker • Manifest V3</div>
+</body>
+</html>

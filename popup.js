@@ -8,6 +8,30 @@ document.addEventListener('DOMContentLoaded', async () => {
   const btnRefresh = document.getElementById('btn-refresh');
   const btnMarkAll = document.getElementById('btn-mark-all');
   const emailErrorEl = document.getElementById('email-error');
+  const themeToggle = document.getElementById('theme-toggle');
+
+  async function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      await chrome.storage.local.set({ theme });
+    } catch {}
+  }
+
+  async function initTheme() {
+    try {
+      const { theme = 'light' } = await chrome.storage.local.get('theme');
+      await applyTheme(theme);
+    } catch {
+      document.documentElement.setAttribute('data-theme', 'light');
+    }
+  }
+
+  themeToggle?.addEventListener('click', async () => {
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    await applyTheme(next);
+  });
+
+  await initTheme();
 
   // Allowed Mail.ru domains
   const ALLOWED_DOMAINS = ['mail.ru', 'list.ru', 'bk.ru', 'inbox.ru', 'mail.ua'];

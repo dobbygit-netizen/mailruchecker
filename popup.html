@@ -4,6 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MailRU Checker</title>
+  <link rel="stylesheet" href="general.css">
+  <link rel="stylesheet" href="scrollbar.css">
   <link rel="stylesheet" href="popup.css">
 </head>
 <body>
@@ -12,6 +14,7 @@
       <img src="img/16_activ.png" alt="MailRU icon">
       <span>MailRU Checker</span>
     </div>
+    <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme" title="Сменить тему">◐</button>
     <span id="badge" class="badge" aria-live="polite" aria-label="unread messages count">0</span>
   </div>
 
@@ -22,24 +25,61 @@
     <div id="email-error" class="error-message" aria-live="assertive" role="alert"></div>
   </div>
 
-  <div id="accounts-list" class="accounts-list" aria-label="Accounts list"></div>
-  <div id="messages-list" class="messages-list" aria-live="polite" aria-label="Messages list">
-    <!-- Skeleton loader placeholder -->
-    <div class="skeleton-group">
-      <div class="message-skeleton skeleton">
-        <div class="skeleton-header"></div>
-        <div class="skeleton-subject"></div>
-      </div>
-      <div class="message-skeleton skeleton">
-        <div class="skeleton-header"></div>
-        <div class="skeleton-subject"></div>
-      </div>
-      <div class="message-skeleton skeleton">
-        <div class="skeleton-header"></div>
-        <div class="skeleton-subject"></div>
+  <div id="content">
+    <div id="accounts-list" class="accounts-list" aria-label="Accounts list"></div>
+    <div id="messages-list" class="messages-list" aria-live="polite" aria-label="Messages list">
+      <!-- Skeleton loader placeholder -->
+      <div class="skeleton-group">
+        <div class="message-skeleton skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-subject"></div>
+        </div>
+        <div class="message-skeleton skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-subject"></div>
+        </div>
+        <div class="message-skeleton skeleton">
+          <div class="skeleton-header"></div>
+          <div class="skeleton-subject"></div>
+        </div>
       </div>
     </div>
   </div>
+
+  <script id="AccountTemplate" type="text/html">
+    <div id="content_<#= account.id #>" class="indicator i<#= account.id % 4 #> account">
+      <div id="inbox_<#= account.id #>" class="vbox rounded">
+        <div class="hbox padded inbox">
+          <div class="hbox padded wide">
+            <a class="toggleLink imageLink" accountId="<#= account.id #>" href="#" title=""><img src="img/arrow_down.png" alt="" /></a>
+            <a class="inboxLink" accountId="<#= account.id #>" href="#" title="<#= account.email #>">
+              <#= account.email #>
+              <# if(account.unreadCount > 0) { #><span class="unreadCount">(<#= account.unreadCount #>)</span><# } #>
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </script>
+
+  <script id="MailTemplate" type="text/html">
+    <div class="vbox mail" id="<#= mail.id #>">
+      <div class="hbox border-top padded sender">
+        <div class="hbox wide">
+          <label class="author" title="<#= mail.from #>"><#= mail.authorName #></label>
+        </div>
+        <div class="hbox mailActions">
+          <label title="<#= mail.timestamp #>"><#= formatDate(mail.timestamp) #></label>
+          <a class="openLink" href="<#= mail.link #>" target="_blank" title="Open"><#= mail.subject #></a>
+        </div>
+      </div>
+      <div class="hbox title padded">
+        <div class="hbox wide">
+          <a class="openLink" href="<#= mail.link #>" target="_blank" title="<#= mail.subject #>"><#= mail.shortSubject #></a>
+        </div>
+      </div>
+    </div>
+  </script>
 
   <div class="controls">
     <button id="btn-refresh" class="btn secondary" aria-label="Refresh">Обновить</button>
