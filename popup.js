@@ -80,15 +80,8 @@ function createMessageElement(message) {
 // Generate avatar initials from name/email
 function generateAvatarInitials(text) {
   const [first, last] = text.split(' ').slice(0, 2);
-  if (!first && !last) return '';
-  const initials = (first ? first[0] : '') + (last ? last[0] : '');
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  ctx.font = 'bold 16px Arial';
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#fff';
-  ctx.fillText(initials, 2, 18);
-  return canvas.toDataURL();
+  if (!first && !last) return '?';
+  return (first ? first[0] : '') + (last ? last[0] : '');
 }
 
 // Format timestamp relative to now
