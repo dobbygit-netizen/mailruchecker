@@ -59,29 +59,76 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
 // Generate HTML for a single message with avatar and timestamp
-function createMessageElement(message) {
+function createMessageElement(message, avatarUrl) {
   const item = document.createElement('div');
   item.className = 'message-item';
+  const initials = generateAvatarInitials(message.from);
+  const avatarImg = avatarUrl
+    ? `<img class="avatar-img" src="${avatarUrl}" alt="" loading="lazy">`
+    : '';
   item.innerHTML = `
     <div class="msg-header">
       <span class="msg-from">
-        <span class="avatar" aria-label="Avatar for ${message.from}">${generateAvatarInitials(message.from)}</span>
+        <span class="avatar" aria-label="Avatar for ${message.from}">
+          ${avatarImg}
+          <span class="avatar-initials">${initials}</span>
+        </span>
         <span>${message.from}</span>
       </span>
       <span class="msg-timestamp" aria-label="Message timestamp">${formatRelativeTime(message.timestamp)}</span>
-      <span>${message.subject}</span>
+      <span class="msg-subject">${message.subject}</span>
     </div>
     <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
     <button class="msg-mark btn small" data-href="${message.link}">✓</button>
   `;
+
+  const img = item.querySelector('.avatar-img');
+  if (img) {
+    const hideInitials = () => {
+      const initials = img.nextElementSibling;
+      if (initials) initials.style.display = 'none';
+    };
+    img.addEventListener('load', hideInitials);
+    img.addEventListener('error', () => img.remove());
+    if (img.complete && img.naturalWidth) hideInitials();
+  }
+
   return item;
 }
 
 // Generate avatar initials from name/email
 function generateAvatarInitials(text) {
-  const [first, last] = text.split(' ').slice(0, 2);
-  if (!first && !last) return '?';
-  return (first ? first[0] : '') + (last ? last[0] : '');
+  if (!text) return '?';
+  const nameMatch = text.match(/^(.+?)\s*<.*>$/);
+  const namePart = nameMatch ? nameMatch[1].trim() : text;
+  const parts = namePart.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  const first = (parts[0][0] || '').toUpperCase();
+  const last = parts[1] ? (parts[1][0] || '').toUpperCase() : '';
+  return first + (last || '') || first;
+}
+
+// Build avatar image URL from mail.ru filin service
+function buildAvatarUrl(accountEmail, fromStr, token) {
+  if (!accountEmail || !token) return null;
+  const name = getAvatarName(fromStr);
+  return `https://filin.mail.ru/pic?user=${encodeURIComponent(accountEmail)}&email=noreply@e.mail.ru&trust=true&sign=${encodeURIComponent(token)}&width=90&height=90&name=${encodeURIComponent(name)}`;
+}
+
+function getAvatarName(fromStr) {
+  if (!fromStr) return '';
+  const nameMatch = fromStr.match(/^(.+?)\s*<.*>$/);
+  if (nameMatch) return nameMatch[1].trim();
+  if (fromStr.includes('@')) return fromStr.split('@')[0];
+  return fromStr;
+}
+
+async function fetchToken(email) {
+  const url = `https://mailru-checker-api.e.mail.ru/api/v1/tokens?email=${encodeURIComponent(email)}&x-email=${encodeURIComponent(email)}`;
+  const r = await fetch(url, { method: "GET" });
+  if (!r.ok) throw new Error("token fetch failed " + r.status);
+  const j = await r.json().catch(() => ({}));
+  return j?.body?.token || j?.token || null;
 }
 
 // Format timestamp relative to now
@@ -110,7 +157,18 @@ function formatRelativeTime(timestamp) {
       badgeEl.textContent = total > 999 ? '999+' : total;
       badgeEl.classList.toggle('empty', total === 0);
 
-      // Accounts list
+      // Fetch tokens for all accounts to build avatar URLs
+      const accountEmails = accounts.map(acc => typeof acc === 'string' ? acc : acc.email);
+      const tokenPromises = accountEmails.map(async email => {
+        try {
+          return [email, await fetchToken(email)];
+        } catch {
+          return [email, null];
+        }
+      });
+      const tokenEntries = await Promise.all(tokenPromises);
+      const tokenMap = Object.fromEntries(tokenEntries);
+
       accountsListEl.innerHTML = '';
       accounts.forEach(acc => {
         const email = typeof acc === 'string' ? acc : acc.email;
@@ -120,24 +178,23 @@ function formatRelativeTime(timestamp) {
         accountsListEl.appendChild(div);
       });
 
-      // Aggregate all messages from all accounts
       const messagesToDisplay = Object.values(cache).flat();
        
-       // Hide skeleton group when data is ready
        const skeletonGroup = document.querySelector('.skeleton-group');
        if (skeletonGroup) {
          skeletonGroup.style.display = 'none';
        }
        
-        // Display messages
-        const displayMessageElements = messagesToDisplay.map(createMessageElement);
-        
-        // Clear and append messages
-        messagesListEl.innerHTML = '';
-        
-        messagesListEl.append(...displayMessageElements);
+       const displayMessageElements = messagesToDisplay.map(msg => {
+         const accountEmail = msg.account || '';
+         const token = tokenMap[accountEmail] || null;
+         const avatarUrl = buildAvatarUrl(accountEmail, msg.from, token);
+         return createMessageElement(msg, avatarUrl);
+       });
+       
+       messagesListEl.innerHTML = '';
+       messagesListEl.append(...displayMessageElements);
 
-      // Process mark-read buttons
       document.querySelectorAll('.msg-mark').forEach(btn => {
         btn.onclick = async (e) => {
           e.preventDefault();

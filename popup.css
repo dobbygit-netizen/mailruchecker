@@ -139,7 +139,7 @@
 }
 
 .account-item {
-  padding: var(--space-xs) 0;
+  padding: var(--space-xs) var(--space-lg);
 }
 
 /* Indicator colors (MailCheckerPlus-inspired) */
@@ -225,7 +225,7 @@
 }
 
 .message-item:hover {
-  background: #fafafa;
+  background: var(--bg-hover, #fafafa);
 }
 
 .msg-header {
@@ -264,6 +264,22 @@
   color: var(--text-tertiary);
   margin-left: var(--space-sm);
   white-space: nowrap;
+}
+
+.avatar-img {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.avatar-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 
 .msg-subject {
