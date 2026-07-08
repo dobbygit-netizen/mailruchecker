@@ -111,16 +111,42 @@ function generateAvatarInitials(text) {
 // Build avatar image URL from mail.ru filin service
 function buildAvatarUrl(accountEmail, fromStr, token) {
   if (!accountEmail || !token) return null;
+  const senderEmail = extractEmail(fromStr);
   const name = getAvatarName(fromStr);
-  return `https://filin.mail.ru/pic?user=${encodeURIComponent(accountEmail)}&email=noreply@e.mail.ru&trust=true&sign=${encodeURIComponent(token)}&width=90&height=90&name=${encodeURIComponent(name)}`;
+  return `https://filin.mail.ru/pic?user=${encodeURIComponent(accountEmail)}&email=${encodeURIComponent(senderEmail)}&trust=true&sign=${encodeURIComponent(token)}&width=90&height=90&name=${encodeURIComponent(name)}`;
+}
+
+function decodeHtmlEntities(str) {
+  return str.replace(/&([^;]+);/g, (_, entity) => {
+    if (entity.startsWith('#')) {
+      const code = entity.slice(1);
+      return String.fromCharCode(
+        code.startsWith('x') ? parseInt(code.slice(1), 16) : parseInt(code, 10)
+      );
+    }
+    return '';
+  });
+}
+
+function extractEmail(fromStr) {
+  if (!fromStr) return '';
+  const decoded = decodeHtmlEntities(fromStr);
+  const match = decoded.match(/<([^>]+)>/);
+  if (match) return match[1].trim();
+  if (decoded.includes('@')) return decoded.trim();
+  return '';
 }
 
 function getAvatarName(fromStr) {
   if (!fromStr) return '';
-  const nameMatch = fromStr.match(/^(.+?)\s*<.*>$/);
+  const decoded = decodeHtmlEntities(fromStr);
+  const nameMatch = decoded.match(/^(.+?)\s*<.*>$/);
   if (nameMatch) return nameMatch[1].trim();
-  if (fromStr.includes('@')) return fromStr.split('@')[0];
-  return fromStr;
+  if (decoded.includes('@')) {
+    const localPart = decoded.split('@')[0];
+    return localPart.replace(/[_-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  }
+  return decoded;
 }
 
 async function fetchToken(email) {
