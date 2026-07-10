@@ -135,9 +135,9 @@ MailRuChecker/
 ├── manifest.json      # Манифест расширения
 ├── README.md          # Документация
 └── img/              # Иконки
-    ├── 16_activ.png
-    ├── 48_activ.png
-    └── 128_activ.png
+    ├── 16.png
+    ├── 48.png
+    └── 128.png
 ```
 
 ### Технологии

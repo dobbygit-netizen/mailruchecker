@@ -109,7 +109,7 @@ async function pollAll() {
     if (!accounts.length) {
       console.error("pollAll error: нет подключенных аккаунтов");
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setIcon({ path: "img/ico_panel.png" });
+      await chrome.action.setIcon({ path: "img/48_ico_panel.png" });
       await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: {} });
       return;
     }
@@ -152,24 +152,24 @@ async function pollAll() {
     if (hadError) {
       console.error("pollAll error: не удалось подключиться к mail.ru");
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setIcon({ path: "img/ico_panel.png" });
+      await chrome.action.setIcon({ path: "img/48_ico_panel.png" });
     } else {
       const badgeText = totalUnread > 999 ? "999+" : String(totalUnread);
       await chrome.action.setBadgeText({ text: badgeText });
       await chrome.action.setBadgeBackgroundColor({ color: "#d33" });
       await chrome.action.setIcon({
-        path: {
-          16: "img/16_activ.png",
-          48: "img/48_activ.png",
-          128: "img/128_activ.png",
-        },
+       path: {
+         16: "img/16.png",
+         48: "img/48.png",
+         128: "img/128.png",
+       },
       });
     }
   } catch (e) {
     console.error("pollAll fatal error:", e);
     try {
       await chrome.action.setBadgeText({ text: "" });
-      await chrome.action.setIcon({ path: "img/ico_panel.png" });
+      await chrome.action.setIcon({ path: "img/48_ico_panel.png" });
     } catch {}
   }
 }

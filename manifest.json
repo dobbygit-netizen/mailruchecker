@@ -4,12 +4,12 @@
   "description": "Отображение количества непрочитанных сообщений в почтовом ящике Mail.ru",
   "version": "0.0.4",
   "icons": {
-    "16": "img/16_activ.png",
-    "48": "img/48_activ.png",
-    "128": "img/128_activ.png"
+    "16": "img/16.png",
+    "48": "img/48.png",
+    "128": "img/128.png"
   },
   "action": {
-    "default_icon": "img/ico_panel.png",
+    "default_icon": "img/48_ico_panel.png",
     "default_title": "MailRU Checker",
     "default_popup": "popup.html"
   },
