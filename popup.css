@@ -222,6 +222,7 @@
   font-size: 13px;
   transition: background 0.1s;
   background: var(--bg-card);
+  cursor: pointer;
 }
 
 .message-item:hover {
@@ -287,36 +288,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.msg-link {
-  color: var(--link-color);
-  text-decoration: none;
-  font-size: 12px;
-}
-
-.msg-link:hover {
-  text-decoration: underline;
-}
-
-.msg-mark {
-  background: var(--bg-body);
-  border: none;
-  border-radius: var(--radius-sm);
-  padding: 2px 6px;
-  cursor: pointer;
-  color: var(--text-tertiary);
-  transition: background 0.15s, color 0.15s;
-}
-
-.msg-mark:hover {
-  background: var(--border-color);
-  color: var(--text-primary);
-}
-
-.msg-mark:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
 }
 
 /* Controls */

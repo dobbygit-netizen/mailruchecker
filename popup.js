@@ -5,8 +5,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   const messagesListEl = document.getElementById('messages-list');
   const newAccountEmailEl = document.getElementById('new-account-email');
   const btnAddAccount = document.getElementById('btn-add-account');
-  const btnRefresh = document.getElementById('btn-refresh');
-  const btnMarkAll = document.getElementById('btn-mark-all');
   const emailErrorEl = document.getElementById('email-error');
   const themeToggle = document.getElementById('theme-toggle');
 
@@ -78,9 +76,11 @@ function createMessageElement(message, avatarUrl) {
       <span class="msg-timestamp" aria-label="Message timestamp">${formatRelativeTime(message.timestamp)}</span>
       <span class="msg-subject">${message.subject}</span>
     </div>
-    <a href="${message.link}" target="_blank" class="msg-link">Открыть</a>
-    <button class="msg-mark btn small" data-href="${message.link}">✓</button>
   `;
+
+  item.addEventListener('click', () => {
+    window.open(message.link, '_blank');
+  });
 
   const img = item.querySelector('.avatar-img');
   if (img) {
@@ -221,15 +221,6 @@ function formatRelativeTime(timestamp) {
        messagesListEl.innerHTML = '';
        messagesListEl.append(...displayMessageElements);
 
-      document.querySelectorAll('.msg-mark').forEach(btn => {
-        btn.onclick = async (e) => {
-          e.preventDefault();
-          btn.disabled = true;
-          await chrome.runtime.sendMessage({ type: 'markRead', href: btn.dataset.href });
-          render();
-        };
-      });
-
     } catch (e) {
       console.warn('Popup render error:', e);
     }
@@ -268,22 +259,6 @@ function formatRelativeTime(timestamp) {
 
     btnAddAccount.disabled = false;
     btnAddAccount.textContent = 'Добавить аккаунт';
-  });
-
-  btnRefresh?.addEventListener('click', async () => {
-    btnRefresh.disabled = true;
-    await chrome.runtime.sendMessage({ type: 'FORCE_CHECK' });
-    btnRefresh.disabled = false;
-    render();
-  });
-
-  btnMarkAll?.addEventListener('click', async () => {
-    btnMarkAll.disabled = true;
-    btnMarkAll.textContent = 'Обработка...';
-    await chrome.runtime.sendMessage({ type: 'markRead' });
-    btnMarkAll.disabled = false;
-    btnMarkAll.textContent = 'Прочитать всё';
-    render();
   });
 
   // Enter key support in input
