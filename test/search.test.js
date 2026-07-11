@@ -2,19 +2,13 @@ const assert = require('assert');
 
 // Test data structure mock
 const mockCache = {
-  'user1@mail.ru': {
-    count: 2,
-    messages: [
-      { id: '1', from: 'Sender One', subject: 'Meeting Reminder', link: '#', account: 'user1@mail.ru' },
-      { id: '2', from: 'Sender Two', subject: 'Project Update', link: '#', account: 'user1@mail.ru' }
-    ]
-  },
-  'user2@mail.ru': {
-    count: 1,
-    messages: [
-      { id: '3', from: 'Admin', subject: 'Notice', link: '#', account: 'user2@mail.ru' }
-    ]
-  }
+  'user1@mail.ru': [
+    { id: '1', from: 'Sender One', subject: 'Meeting Reminder', link: '#', account: 'user1@mail.ru' },
+    { id: '2', from: 'Sender Two', subject: 'Project Update', link: '#', account: 'user1@mail.ru' }
+  ],
+  'user2@mail.ru': [
+    { id: '3', from: 'Admin', subject: 'Notice', link: '#', account: 'user2@mail.ru' }
+  ]
 };
 
 // Mock filter function from popup.js
@@ -60,8 +54,9 @@ const filteredMessages = (cache, selectedAccount, query) => {
 // Test 4: Filter by sender keyword
 {
   const result = filteredMessages(mockCache, 'all', 'sender');
-  assert.strictEqual(result.length, 1);
+  assert.strictEqual(result.length, 2);
   assert.strictEqual(result[0].from.toLowerCase(), 'sender one');
+  assert.strictEqual(result[1].from.toLowerCase(), 'sender two');
   console.log('✓ Test 4 passed: Filter by sender keyword');
 }
 

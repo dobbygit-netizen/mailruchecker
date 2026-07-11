@@ -4,7 +4,11 @@
   "description": "Расширение для Chrome/Edge для автоматической проверки почты Mail.ru с отображением количества непрочитанных писем.",
   "main": "background.js",
   "scripts": {
-    "test": "node test/manifest.test.js"
+    "test": "node test/manifest.test.js && node test/account-management.test.js && node test/cache.test.js && node test/search.test.js",
+    "test:domains": "node test/domains.test.mjs",
+    "test:api": "node test/api.test.mjs",
+    "test:add-inbox": "node test/add-inbox.test.mjs",
+    "test:unit": "node test/domains.test.mjs && node test/api.test.mjs && node test/add-inbox.test.mjs && node test/e2e-simulation.test.mjs"
   },
   "keywords": [
     "chrome-extension",

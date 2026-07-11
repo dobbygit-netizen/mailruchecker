@@ -1,9 +1,9 @@
-// Mail.ru Checker - Settings Page
-// Страница настроек расширения
+// Mail.ru Checker - Settings Page (ES module)
+import { validateEmail, SUPPORTED_DOMAINS } from './src/domains.js';
 
-document.addEventListener('DOMContentLoaded', async () => {
+function init() {
   console.log('Страница настроек загружена');
-  
+
   // Элементы формы
   const checkIntervalInput = document.getElementById('checkInterval');
   const showNotificationsCheckbox = document.getElementById('showNotifications');
@@ -12,26 +12,25 @@ document.addEventListener('DOMContentLoaded', async () => {
   const addAccountButton = document.getElementById('addAccount');
   const saveButton = document.getElementById('saveSettings');
   const statusElement = document.getElementById('status');
-  
+
   // Загрузка текущих настроек
-  await loadSettings();
-  
+  loadSettings();
+
   // Обработчики событий
   addAccountButton?.addEventListener('click', () => {
     addAccountField();
   });
-  
+
   saveButton?.addEventListener('click', async () => {
     await saveSettings();
   });
-  
+
   // Загрузка настроек из storage
   async function loadSettings() {
     try {
       const { settings } = await chrome.storage.local.get('settings');
-      
+
       if (settings) {
-        // Загрузка общих настроек
         if (checkIntervalInput) {
           checkIntervalInput.value = settings.checkInterval || 5;
         }
@@ -41,8 +40,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (playSoundCheckbox) {
           playSoundCheckbox.checked = settings.playSound === true;
         }
-        
-        // Загрузка аккаунтов
+
         if (accountsContainer) {
           accountsContainer.innerHTML = '';
           if (settings.accounts && settings.accounts.length > 0) {
@@ -50,96 +48,107 @@ document.addEventListener('DOMContentLoaded', async () => {
               addAccountField(account);
             });
           } else {
-            addAccountField(); // Добавляем пустое поле
+            addAccountField();
           }
         }
       } else {
-        // Настройки по умолчанию
         addAccountField();
       }
-      
-      console.log('Настройки загружены:', settings);
-      
     } catch (error) {
       console.error('Ошибка загрузки настроек:', error);
       showStatus('Ошибка загрузки настроек', 'error');
     }
   }
-  
+
   // Добавление поля для аккаунта
   function addAccountField(account = null) {
     const accountDiv = document.createElement('div');
     accountDiv.className = 'account-field';
-    
+
     const emailInput = document.createElement('input');
     emailInput.type = 'email';
     emailInput.className = 'account-email';
     emailInput.placeholder = 'example@mail.ru';
     emailInput.value = account?.email || '';
-    
+
     const removeButton = document.createElement('button');
     removeButton.type = 'button';
     removeButton.className = 'remove-account';
     removeButton.textContent = '✕';
     removeButton.title = 'Удалить аккаунт';
-    
+
     removeButton.addEventListener('click', () => {
       accountDiv.remove();
-      // Если не осталось полей, добавляем пустое
       if (accountsContainer.children.length === 0) {
         addAccountField();
       }
     });
-    
+
     accountDiv.appendChild(emailInput);
     accountDiv.appendChild(removeButton);
     accountsContainer.appendChild(accountDiv);
-    
-    // Фокус на новом поле
+
     emailInput.focus();
   }
-  
+
   // Сохранение настроек
   async function saveSettings() {
     try {
       saveButton.disabled = true;
-      
-      // Сбор данных из формы
+
       const settings = {
         checkInterval: parseInt(checkIntervalInput.value) || 5,
         showNotifications: showNotificationsCheckbox.checked,
         playSound: playSoundCheckbox.checked,
         accounts: []
       };
-      
-      // Валидация интервала
+
       if (settings.checkInterval < 1 || settings.checkInterval > 60) {
         showStatus('Интервал проверки должен быть от 1 до 60 минут', 'error');
         saveButton.disabled = false;
         return;
       }
-      
-      // Сбор аккаунтов
+
+      // Сбор и валидация аккаунтов (все домены экосистемы)
       const accountFields = accountsContainer.querySelectorAll('.account-email');
+      let hasInvalid = false;
       accountFields.forEach(field => {
         const email = field.value.trim();
-        if (email) {
-          settings.accounts.push({ email });
+        if (!email) return;
+        const v = validateEmail(email);
+        if (!v.valid) {
+          field.style.borderColor = '#ff4444';
+          hasInvalid = true;
+          return;
+        }
+        field.style.borderColor = '';
+        settings.accounts.push({ email: email.toLowerCase() });
+      });
+
+      if (hasInvalid) {
+        showStatus('Поддерживаются только домены: ' + SUPPORTED_DOMAINS.join(', '), 'error');
+        saveButton.disabled = false;
+        return;
+      }
+
+      await chrome.storage.local.set({ settings });
+
+      // Синхронизируем с аккаунтами, которые использует service worker
+      const { accounts: existing = [] } = await chrome.storage.local.get('accounts');
+      const merged = [...existing];
+      settings.accounts.forEach(({ email }) => {
+        if (!merged.some(a => (typeof a === 'string' ? a : a.email) === email)) {
+          merged.push({ email });
         }
       });
-      
-      // Сохранение в storage
-      await chrome.storage.local.set({ settings });
-      
-      // Уведомление background script об обновлении настроек
+      await chrome.storage.local.set({ accounts: merged });
+
       await chrome.runtime.sendMessage({
         action: 'updateSettings',
-        settings: settings
+        settings
       });
-      
+
       showStatus('Настройки сохранены', 'success');
-      console.log('Настройки сохранены:', settings);
-      
     } catch (error) {
       console.error('Ошибка сохранения настроек:', error);
       showStatus('Ошибка сохранения настроек', 'error');
@@ -147,19 +156,22 @@ document.addEventListener('DOMContentLoaded', async () => {
       saveButton.disabled = false;
     }
   }
-  
-  // Показ статуса
+
   function showStatus(message, type = 'info') {
     if (!statusElement) return;
-    
     statusElement.textContent = message;
     statusElement.className = `status ${type}`;
     statusElement.style.display = 'block';
-    
     setTimeout(() => {
       statusElement.style.display = 'none';
     }, 3000);
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
 
 console.log('Settings script загружен');

@@ -1,5 +1,7 @@
 // popup.js — интерфейс v0.0.4
-document.addEventListener('DOMContentLoaded', async () => {
+import { validateEmail, SUPPORTED_DOMAINS, DOMAIN_META, extractDomain } from './src/domains.js';
+
+async function init() {
   const badgeEl = document.getElementById('badge');
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
@@ -30,21 +32,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   await initTheme();
-
-  // Allowed Mail.ru domains
-  const ALLOWED_DOMAINS = ['mail.ru', 'list.ru', 'bk.ru', 'inbox.ru', 'mail.ua'];
-
-  function validateEmail(email) {
-    // Basic email format
-    if (!email || !email.includes('@')) {
-      return { valid: false, error: 'Введите корректный email' };
-    }
-    const domain = email.split('@')[1].toLowerCase();
-    if (!ALLOWED_DOMAINS.includes(domain)) {
-      return { valid: false, error: 'Поддерживаются только домены: ' + ALLOWED_DOMAINS.join(', ') };
-    }
-    return { valid: true };
-  }
 
   function showError(message) {
     emailErrorEl.textContent = message;
@@ -176,6 +163,16 @@ function formatRelativeTime(timestamp) {
   async function render() {
     try {
       const { accounts = [], cache = {} } = await chrome.runtime.sendMessage({ type: 'getState' });
+      const { 'mailru.check.error': apiError } = await chrome.storage.local.get('mailru.check.error');
+      const errorBanner = document.getElementById('api-error');
+      if (errorBanner) {
+        if (apiError) {
+          errorBanner.textContent = apiError;
+          errorBanner.style.display = 'block';
+        } else {
+          errorBanner.style.display = 'none';
+        }
+      }
       
       // Update badge
       let total = 0;
@@ -198,9 +195,23 @@ function formatRelativeTime(timestamp) {
       accountsListEl.innerHTML = '';
       accounts.forEach(acc => {
         const email = typeof acc === 'string' ? acc : acc.email;
+        const domain = extractDomain(email);
+        const meta = DOMAIN_META[domain] || { label: domain, color: '#888' };
+
         const div = document.createElement('div');
         div.className = 'account-item';
-        div.textContent = email;
+
+        const label = document.createElement('span');
+        label.className = 'domain-label';
+        label.textContent = meta.label;
+        label.style.backgroundColor = meta.color;
+
+        const text = document.createElement('span');
+        text.className = 'account-email-text';
+        text.textContent = email;
+
+        div.appendChild(label);
+        div.appendChild(text);
         accountsListEl.appendChild(div);
       });
 
@@ -269,4 +280,12 @@ function formatRelativeTime(timestamp) {
   });
 
   render();
-});
+}
+
+// <script type="module"> выполняется отложенно (defer), поэтому
+// DOMContentLoaded к моменту запуска может уже сработать.
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}

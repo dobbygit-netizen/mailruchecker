@@ -4,6 +4,10 @@
 // ✔ "точка" помечает письмо прочитанным и обновляет список/бейдж
 // ✔ использует тот же рабочий checker-API с токеном
 // ✔ если данные успешно получены — ставит активные иконки
+// ✔ поддержка всех доменов экосистемы: mail.ru, list.ru, bk.ru, inbox.ru
+
+import { validateEmail } from "./src/domains.js";
+import { fetchUnreadList, summarizeAccounts } from "./src/mailru-api.js";
 
 const POLL_PERIOD_MINUTES = 5;
 const MARK_READ_DELAY_MS = 2000;
@@ -13,6 +17,7 @@ const WAIT_PANEL_MS     = 10000;
 const ACCOUNTS_KEY = "accounts";
 const LAST_MESSAGES_KEY = "lastMessages";
 const CACHE_STORAGE_KEY = "cache-messages";
+const LAST_ERROR_KEY = "mailru.check.error";
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.alarms.create("mailru.check", {
@@ -116,38 +121,64 @@ async function pollAll() {
     
     let totalUnread = 0;
     const byEmail = {};
-    
+    const resultsByEmail = {};
+
     for (const acc of accounts) {
       const email = typeof acc === "string" ? acc : acc.email;
       if (!email) continue;
-      
+
+      // Привязываем ящик к каждому сообщению (нужно для аватаров/ссылок в popup)
+      const tagAccount = (msgs) => (msgs || []).map((m) => ({ ...m, account: email }));
+
       try {
         const cacheCheck = await getCachedData(email);
-        
+
         if (cacheCheck.success) {
           // Use cached data
           const cached = cacheCheck.data;
-          byEmail[email] = cached.data?.messages || [];
-          totalUnread += cached.data?.count || byEmail[email].length;
+          const msgs = tagAccount(cached.data?.messages);
+          byEmail[email] = msgs;
+          totalUnread += cached.data?.count || msgs.length;
+          resultsByEmail[email] = {
+            count: cached.data?.count || msgs.length,
+            messages: msgs,
+            error: null,
+          };
         } else {
           // Cache miss - fetch fresh data
-          const { count, messages } = await fetchUnreadList(email);
-          
+          const res = await fetchUnreadList(email);
+          const msgs = tagAccount(res.messages);
+
           // Store in cache
-          await storeCachedData(email, { count, messages });
-          
-          byEmail[email] = messages || [];
-          totalUnread += count;
+          await storeCachedData(email, { count: res.count, messages: msgs });
+
+          byEmail[email] = msgs;
+          totalUnread += res.count;
+          resultsByEmail[email] = { ...res, messages: msgs };
         }
       } catch (fetchError) {
         console.error("pollAll error для аккаунта", email, ":", fetchError);
         byEmail[email] = [];
+        resultsByEmail[email] = { count: 0, messages: [], error: fetchError };
         hadError = true;
       }
     }
-    
+
+    const summary = summarizeAccounts(resultsByEmail);
+    hadError = hadError || summary.hadError;
+
     await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: byEmail });
-    
+
+    // Понятное сообщение об ошибке (токен протух / API недоступен)
+    if (hadError) {
+      const firstErr = Object.values(summary.errors)[0] || "не удалось подключиться к почте";
+      await chrome.storage.local.set({
+        [LAST_ERROR_KEY]: `Ошибка обновления: ${firstErr}. Проверьте авторизацию в почте.`,
+      });
+    } else {
+      await chrome.storage.local.remove(LAST_ERROR_KEY);
+    }
+
     // ---------- БЕЙДЖ И ИКОНКА ----------
     if (hadError) {
       console.error("pollAll error: не удалось подключиться к mail.ru");
@@ -172,94 +203,6 @@ async function pollAll() {
       await chrome.action.setIcon({ path: "img/48_ico_panel.png" });
     } catch {}
   }
-}
-
-// ---- Mail.ru checker API ----
-async function fetchToken(email) {
-  const url = `https://mailru-checker-api.e.mail.ru/api/v1/tokens?email=${encodeURIComponent(email)}&x-email=${encodeURIComponent(email)}`;
-  const r = await fetch(url, { method: "GET" });
-  if (!r.ok) throw new Error("token fetch failed " + r.status);
-  const j = await r.json().catch(() => ({}));
-  return j?.body?.token || j?.token || null;
-}
-
-function normalizeFrom(m) {
-  const f = m.correspondents?.from?.[0] || m.from || m.sender;
-  if (!f) return "";
-  if (typeof f === "string") return f;
-  const name = f.name || f.display_name || "";
-  const mail = f.email || f.address || "";
-  if (name && mail) return `${name} <${mail}>`;
-  return mail || name || "";
-}
-
-function buildMessageLink(m) {
-  const fid = String(m.fid ?? m.folder_id ?? m.folder ?? "5");
-  const mid = m.id || m.mid || m.message_id || m.msgid || "";
-  const direct = m.link || m.url || "";
-  if (direct) return direct;
-  if (mid && /:/.test(mid))
-    return `https://e.mail.ru/${encodeURIComponent(fid)}/${encodeURIComponent(mid)}/`;
-  if (mid) return `https://e.mail.ru/message/${encodeURIComponent(mid)}/`;
-  return "https://e.mail.ru/messages/inbox/";
-}
-
-async function fetchUnreadList(email) {
-  let count = 0;
-  let list = [];
-
-  try {
-    const token = await fetchToken(email);
-    const url = `https://mailru-checker-api.e.mail.ru/api/v1/messages/status/unread?email=${encodeURIComponent(email)}&x-email=${encodeURIComponent(email)}&token=${encodeURIComponent(token || "")}&limit=50`;
-    const r = await fetch(url, { method: "GET" });
-    if (r.ok) {
-      const j = await r.json().catch(() => ({}));
-      const arr = j?.body || j?.data || j?.items || j?.messages || [];
-      if (Array.isArray(arr)) {
-list = arr.map((m) => ({
-            id: m.id || m.mid || m.message_id || m.msgid || "",
-            subject: m.subject || m.subj || "(без темы)",
-            from: normalizeFrom(m),
-            link: buildMessageLink(m),
-            fid: String(m.fid ?? m.folder_id ?? m.folder ?? "5"),
-            account: email,
-            timestamp: Date.now()
-          }));
-         count = list.length;
-       }
-    }
-  } catch (e) {
-    console.warn("fetchUnreadList list error", e);
-  }
-
-  if (!count) {
-    try {
-      const nav = await fetch("https://portal.mail.ru/NaviData?mac=1", {
-        method: "GET",
-        credentials: "include",
-      });
-      if (nav.ok) {
-        const text = await nav.text();
-        const m = text.match(/"unread":\s*(\d+)/i);
-        if (m) count = parseInt(m[1], 10) || 0;
-      }
-    } catch (e) {
-      console.warn("NaviData fallback error", e);
-    }
-  }
-
-  if (count > 0 && list.length === 0) {
-    list = [{
-      id: "placeholder",
-      subject: `${count} непрочитанных писем`,
-      from: "",
-      link: "https://e.mail.ru/messages/inbox/",
-      fid: "5",
-      timestamp: Date.now()
-    }];
-  }
-
-  return { count, messages: list };
 }
 
 // ---------------- MARK READ SERVICE ----------------
@@ -415,9 +358,15 @@ if (msg.type === "getState") {
           sendResponse({ ok: false, error: String(e) });
         }
       } else if (msg.type === "addAccount") {
+        const email = msg.email?.trim().toLowerCase();
+        const validation = validateEmail(email);
+        if (!validation.valid) {
+          sendResponse({ ok: false, error: validation.error });
+          return;
+        }
         const { [ACCOUNTS_KEY]: accounts = [] } = await chrome.storage.local.get(ACCOUNTS_KEY);
-        if (!accounts.some((a) => (typeof a === "string" ? a : a.email) === msg.email)) {
-          accounts.push({ email: msg.email });
+        if (!accounts.some((a) => (typeof a === "string" ? a : a.email) === email)) {
+          accounts.push({ email });
         }
         await chrome.storage.local.set({ [ACCOUNTS_KEY]: accounts });
         await pollAll();

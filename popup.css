@@ -399,3 +399,52 @@
   padding: var(--space-md);
   border-bottom: 1px solid var(--border-color);
 }
+
+/* Аккаунты: метка домена для различения mail.ru / list.ru / bk.ru / inbox.ru */
+.accounts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-sm);
+}
+
+.account-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.domain-label {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.account-email-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Баннер ошибки API/авторизации */
+.api-error {
+  margin: 0 0 var(--space-sm);
+  padding: 8px 10px;
+  border-radius: var(--radius-md);
+  background: #fdecea;
+  color: #b71c1c;
+  border: 1px solid #f5c6cb;
+  font-size: 12px;
+  line-height: 1.4;
+}

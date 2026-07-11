@@ -21,7 +21,10 @@
     "scripting"
   ],
   "host_permissions": [
-    "https://*.mail.ru/*"
+    "https://*.mail.ru/*",
+    "https://*.list.ru/*",
+    "https://*.bk.ru/*",
+    "https://*.inbox.ru/*"
   ],
   "background": {
     "service_worker": "service-worker.js",

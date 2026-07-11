@@ -8,6 +8,18 @@ assert(manifest.permissions.includes('alarms'), 'Missing alarms permission');
 assert(manifest.permissions.includes('cookies'), 'Missing cookies permission');
 assert(manifest.permissions.includes('storage'), 'Missing storage permission');
 assert(manifest.permissions.includes('tabs'), 'Missing tabs permission');
-assert(!manifest.permissions.includes('scripting'), 'scripting permission should be removed');
-assert.deepStrictEqual(manifest.host_permissions, ['https://*.mail.ru/*'], 'Host permission must match exactly');
+assert(manifest.permissions.includes('scripting'), 'scripting permission is required (markRead uses chrome.scripting)');
+
+// Все 4 домена экосистемы должны быть в host_permissions (cross-domain cookie/NaviData + общий API)
+const expectedHost = [
+  'https://*.mail.ru/*',
+  'https://*.list.ru/*',
+  'https://*.bk.ru/*',
+  'https://*.inbox.ru/*',
+];
+assert.deepStrictEqual(
+  [...manifest.host_permissions].sort(),
+  [...expectedHost].sort(),
+  'Host permissions must cover all ecosystem domains'
+);
 console.log('All manifest checks passed');

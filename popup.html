@@ -20,10 +20,12 @@
 
   <div class="add-account-section" aria-labelledby="add-account-label">
     <label id="add-account-label" for="new-account-email" class="sr-only">Email address</label>
-    <input type="email" id="new-account-email" placeholder="Введите email (например, user@mail.ru)" aria-required="true" />
+    <input type="email" id="new-account-email" placeholder="user@mail.ru, user@list.ru, …" aria-required="true" />
     <button id="btn-add-account" class="btn primary" aria-label="Add account">Добавить аккаунт</button>
     <div id="email-error" class="error-message" aria-live="assertive" role="alert"></div>
   </div>
+
+  <div id="api-error" class="api-error" role="alert" aria-live="assertive" style="display:none;"></div>
 
   <div id="content">
     <div id="accounts-list" class="accounts-list" aria-label="Accounts list"></div>
@@ -83,6 +85,6 @@
 
   <div class="footer" aria-label="Footer">v0.0.4 • Manifest V3</div>
 
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>
