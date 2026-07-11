@@ -9,6 +9,15 @@ async function init() {
   const btnAddAccount = document.getElementById('btn-add-account');
   const emailErrorEl = document.getElementById('email-error');
   const themeToggle = document.getElementById('theme-toggle');
+  const settingsToggle = document.getElementById('settings-toggle');
+  const backBtn = document.getElementById('back-btn');
+  const mainView = document.getElementById('view-main');
+  const settingsView = document.getElementById('view-settings');
+  const checkIntervalEl = document.getElementById('check-interval');
+  const intervalErrorEl = document.getElementById('interval-error');
+  const saveSettingsBtn = document.getElementById('save-settings');
+  const MIN_INTERVAL = 1;
+  const MAX_INTERVAL = 60;
 
   async function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
@@ -29,6 +38,83 @@ async function init() {
   themeToggle?.addEventListener('click', async () => {
     const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     await applyTheme(next);
+  });
+
+  // --- Переключение между видами (главный / настройки) ---
+  function showView(view) {
+    if (view === 'settings') {
+      mainView.classList.add('hidden');
+      settingsView.classList.remove('hidden');
+      loadInterval();
+    } else {
+      settingsView.classList.add('hidden');
+      mainView.classList.remove('hidden');
+    }
+  }
+
+  settingsToggle?.addEventListener('click', () => showView('settings'));
+  backBtn?.addEventListener('click', () => showView('main'));
+
+  // --- Интервал проверки почты ---
+  async function loadInterval() {
+    try {
+      const { checkInterval } = await chrome.storage.local.get('checkInterval');
+      const value = Number(checkInterval);
+      checkIntervalEl.value = (Number.isFinite(value) && value >= MIN_INTERVAL && value <= MAX_INTERVAL)
+        ? value
+        : 5;
+    } catch {
+      checkIntervalEl.value = 5;
+    }
+    clearIntervalError();
+  }
+
+  function showIntervalError(message) {
+    intervalErrorEl.textContent = message;
+    intervalErrorEl.style.display = 'block';
+    checkIntervalEl.style.borderColor = 'var(--error-color)';
+  }
+
+  function clearIntervalError() {
+    intervalErrorEl.textContent = '';
+    intervalErrorEl.style.display = 'none';
+    checkIntervalEl.style.borderColor = '';
+  }
+
+  checkIntervalEl?.addEventListener('input', clearIntervalError);
+
+  saveSettingsBtn?.addEventListener('click', async () => {
+    const raw = Number(checkIntervalEl.value);
+    if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < MIN_INTERVAL || raw > MAX_INTERVAL) {
+      showIntervalError(`Интервал должен быть целым числом от ${MIN_INTERVAL} до ${MAX_INTERVAL} минут`);
+      return;
+    }
+
+    saveSettingsBtn.disabled = true;
+    const prevText = saveSettingsBtn.textContent;
+    saveSettingsBtn.textContent = 'Сохранение...';
+
+    try {
+      await chrome.storage.local.set({ checkInterval: raw });
+      const response = await chrome.runtime.sendMessage({ type: 'updateInterval', minutes: raw });
+      if (response && response.ok) {
+        intervalErrorEl.textContent = 'Сохранено ✓';
+        intervalErrorEl.style.display = 'block';
+        intervalErrorEl.style.color = 'var(--indicator-3)';
+        setTimeout(() => {
+          intervalErrorEl.textContent = '';
+          intervalErrorEl.style.display = 'none';
+          intervalErrorEl.style.color = '';
+        }, 1500);
+      } else {
+        showIntervalError(response?.error || 'Не удалось применить интервал');
+      }
+    } catch (e) {
+      showIntervalError('Ошибка сохранения настроек');
+    } finally {
+      saveSettingsBtn.disabled = false;
+      saveSettingsBtn.textContent = prevText;
+    }
   });
 
   await initTheme();

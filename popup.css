@@ -64,6 +64,29 @@
   height: 22px;
 }
 
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+/* Кнопка-иконка (шестерёнка / назад) */
+.icon-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.icon-btn:hover {
+  background: var(--border-color);
+}
+
 /* Badge */
 .badge {
   background: var(--link-color);
@@ -448,3 +471,63 @@
   font-size: 12px;
   line-height: 1.4;
 }
+
+/* Вид настроек */
+.settings-body {
+  padding: var(--space-md);
+  overflow-y: auto;
+}
+
+.settings-interval {
+  margin-top: var(--space-lg);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--border-color);
+}
+
+.settings-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  margin-bottom: var(--space-sm);
+}
+
+.interval-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+#check-interval {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  box-sizing: border-box;
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+#check-interval:focus {
+  outline: none;
+  border-color: var(--link-color);
+  box-shadow: 0 0 0 3px rgba(119, 153, 187, 0.15);
+}
+
+.interval-suffix {
+  font-size: 13px;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.help-text {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  margin-top: var(--space-xs);
+}
+
+#save-settings {
+  margin-top: var(--space-md);
+}
+

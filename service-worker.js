@@ -10,6 +10,8 @@ import { validateEmail } from "./src/domains.js";
 import { fetchUnreadList, summarizeAccounts } from "./src/mailru-api.js";
 
 const POLL_PERIOD_MINUTES = 5;
+const MIN_INTERVAL = 1;
+const MAX_INTERVAL = 60;
 const MARK_READ_DELAY_MS = 2000;
 const WAIT_LETTERS_MS   = 20000;
 const WAIT_PANEL_MS     = 10000;
@@ -20,15 +22,34 @@ const CACHE_STORAGE_KEY = "cache-messages";
 const LAST_ERROR_KEY = "mailru.check.error";
 
 chrome.runtime.onInstalled.addListener(() => {
-  chrome.alarms.create("mailru.check", {
-    periodInMinutes: POLL_PERIOD_MINUTES,
-    delayInMinutes: 0.1,
-  });
+  ensureAlarm();
   pollAll();
 });
 chrome.alarms.onAlarm.addListener((a) => {
   if (a?.name === "mailru.check") pollAll();
 });
+
+// Создаёт/пересоздаёт будильник проверки с учётом сохранённого интервала.
+// Интервал читается из chrome.storage.local (checkInterval), по умолчанию POLL_PERIOD_MINUTES.
+async function ensureAlarm() {
+  const minutes = await getIntervalMinutes();
+  await chrome.alarms.clear("mailru.check");
+  chrome.alarms.create("mailru.check", {
+    periodInMinutes: minutes,
+    delayInMinutes: 0.1,
+  });
+}
+
+async function getIntervalMinutes() {
+  try {
+    const { checkInterval } = await chrome.storage.local.get("checkInterval");
+    const value = Number(checkInterval);
+    if (Number.isFinite(value) && Number.isInteger(value) && value >= MIN_INTERVAL && value <= MAX_INTERVAL) {
+      return value;
+    }
+  } catch {}
+  return POLL_PERIOD_MINUTES;
+}
 
 // ---------------- CACHE SYSTEM WITH 60-SECOND TTL ----------------
 const CACHE_TTL_MS = 60 * 1000; // 60 seconds
@@ -93,11 +114,8 @@ chrome.runtime.onStartup.addListener(async () => {
     await chrome.storage.local.set({
       [CACHE_STORAGE_KEY]: initialCache
     });
-    
-    chrome.alarms.create("mailru.check", {
-      periodInMinutes: POLL_PERIOD_MINUTES,
-      delayInMinutes: 0.1
-    });
+
+    await ensureAlarm();
     await pollAll();
   } catch (e) {
     console.error('Failed to initialize/poll on startup', e);
@@ -370,6 +388,16 @@ if (msg.type === "getState") {
         }
         await chrome.storage.local.set({ [ACCOUNTS_KEY]: accounts });
         await pollAll();
+        sendResponse({ ok: true });
+      } else if (msg.type === "updateInterval") {
+        const minutes = Number(msg.minutes);
+        if (!Number.isFinite(minutes) || !Number.isInteger(minutes) || minutes < MIN_INTERVAL || minutes > MAX_INTERVAL) {
+          sendResponse({ ok: false, error: `Интервал должен быть от ${MIN_INTERVAL} до ${MAX_INTERVAL} минут` });
+          return;
+        }
+        // Применяем интервал динамически без перезагрузки расширения
+        await chrome.storage.local.set({ checkInterval: minutes });
+        await ensureAlarm();
         sendResponse({ ok: true });
       }
     } catch (e) {
