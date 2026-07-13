@@ -94,6 +94,15 @@
     </div>
   </div>
 
+  <!-- Full-screen preview overlay -->
+  <div id="preview-overlay" class="preview-overlay hidden">
+    <div class="preview-header">
+      <span id="preview-subject" class="preview-subject"></span>
+      <button id="preview-close" class="icon-btn" aria-label="Close" title="Close">✕</button>
+    </div>
+    <div id="preview-body" class="preview-body"></div>
+  </div>
+
   <script id="AccountTemplate" type="text/html">
     <div id="content_<#= account.id #>" class="indicator i<#= account.id % 4 #> account">
       <div id="inbox_<#= account.id #>" class="vbox rounded">

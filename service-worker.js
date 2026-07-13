@@ -280,6 +280,49 @@ async function exec(tabId, fn) {
   return chrome.scripting.executeScript({ target: { tabId }, func: fn });
 }
 
+async function getMessageBody(message) {
+  const url = message.link || `https://e.mail.ru/message/${encodeURIComponent(message.id)}/`;
+  const tabId = await openHiddenTab(url);
+
+  try {
+    await waitForSelector(tabId, ".letter__body, .letter__content, .readarea, [data-testid='letter-body']", WAIT_LETTERS_MS);
+
+    const results = await exec(tabId, () => {
+      const selectors = [
+        '.letter__body',
+        '.letter__content',
+        '.readarea',
+        "[data-testid='letter-body']",
+        '.message__body',
+        'article.letter'
+      ];
+
+      for (const sel of selectors) {
+        const el = document.querySelector(sel);
+        if (el) {
+          const clone = el.cloneNode(true);
+          clone.querySelectorAll('script, style, noscript, svg, img, video, iframe, button, input, textarea, select').forEach(n => n.remove());
+          return clone.innerHTML.trim();
+        }
+      }
+
+      const html = document.documentElement.outerHTML;
+      const m = html.match(/<article[^>]*class="letter[^"]*"[^>]*>([\s\S]*)<\/article>/i);
+      if (m) return m[1].trim();
+
+      return '';
+    });
+
+    const body = results?.[0]?.result || '';
+    return body;
+  } catch (e) {
+    console.error('getMessageBody FAILED:', e);
+    return '';
+  } finally {
+    try { await chrome.tabs.remove(tabId); } catch {}
+  }
+}
+
 async function markOneMessageRead(messageHref) {
   const midMatch = messageHref.match(/(\d+)/);
   if (!midMatch) return;
@@ -316,6 +359,32 @@ async function markOneMessageRead(messageHref) {
     console.error("markOne error:", e);
   } finally {
     try { await chrome.tabs.remove(tabId); } catch {}
+  }
+}
+
+async function replyToMessage(message) {
+  const url = message.link || `https://e.mail.ru/message/${encodeURIComponent(message.id)}/`;
+  const tab = await chrome.tabs.create({ url, active: true });
+  const tabId = tab.id;
+
+  try {
+    await waitForSelector(tabId, ".button2_reply, [title='Ответить'], .portal-menu-element_reply", WAIT_LETTERS_MS);
+    await exec(tabId, () => {
+      function rc(el) {
+        ["pointerover","pointerenter","mouseover","mouseenter",
+         "pointermove","mousemove","pointerdown","mousedown",
+         "pointerup","mouseup","click"].forEach(t =>
+          el.dispatchEvent(new MouseEvent(t, {bubbles:true,cancelable:true,view:window}))
+        );
+      }
+      const btn = document.querySelector('.button2_reply, [title="Ответить"], .portal-menu-element_reply');
+      if (!btn) return {ok:false, reason:"reply button not found"};
+      rc(btn);
+      return {ok:true};
+    });
+    await new Promise(r => setTimeout(r, MARK_READ_DELAY_MS));
+  } catch(e) {
+    console.error("replyToMessage error:", e);
   }
 }
 
@@ -415,6 +484,22 @@ if (msg.type === "getState") {
       } else if (msg.type === "previewSound") {
         await previewSound(null, msg.sound);
         sendResponse({ ok: true });
+      } else if (msg.type === "getMessageBody") {
+        try {
+          const body = await getMessageBody(msg.message);
+          sendResponse({ ok: true, body });
+        } catch (e) {
+          console.error("getMessageBody FAILED:", e);
+          sendResponse({ ok: false, error: String(e), body: '' });
+        }
+      } else if (msg.type === "replyToMessage") {
+        try {
+          await replyToMessage(msg.message);
+          sendResponse({ ok: true });
+        } catch (e) {
+          console.error("replyToMessage FAILED:", e);
+          sendResponse({ ok: false, error: String(e) });
+        }
       }
     } catch (e) {
       console.error("Message handler error:", e);

@@ -18,6 +18,10 @@ async function init() {
   const saveSettingsBtn = document.getElementById('save-settings');
   const soundSelectEl = document.getElementById('popup-sound-select');
   const previewSoundBtn = document.getElementById('popup-preview-sound');
+  const previewOverlay = document.getElementById('preview-overlay');
+  const previewSubject = document.getElementById('preview-subject');
+  const previewBody = document.getElementById('preview-body');
+  const previewClose = document.getElementById('preview-close');
   const MIN_INTERVAL = 1;
   const MAX_INTERVAL = 60;
 
@@ -57,17 +61,50 @@ async function init() {
   settingsToggle?.addEventListener('click', () => showView('settings'));
   backBtn?.addEventListener('click', () => showView('main'));
 
+  previewClose?.addEventListener('click', () => {
+    previewOverlay.classList.add('hidden');
+    previewBody.innerHTML = '';
+  });
+
+  async function openPreview(message) {
+    if (!message) return;
+    previewSubject.textContent = message.subject || 'Превью письма';
+    previewBody.innerHTML = '<div class="skeleton-group"><div class="skeleton" style="height:12px;width:80%"></div><div class="skeleton" style="height:12px;width:60%"></div></div>';
+    previewOverlay.classList.remove('hidden');
+
+    try {
+      const response = await chrome.runtime.sendMessage({ type: 'getMessageBody', message });
+      if (response?.ok && response.body) {
+        previewBody.innerHTML = response.body;
+      } else {
+        previewBody.innerHTML = '<div style="color:var(--text-tertiary)">Не удалось загрузить тело письма</div>';
+      }
+    } catch (e) {
+      console.error('Preview failed:', e);
+      previewBody.innerHTML = '<div style="color:var(--text-tertiary)">Ошибка при загрузке preview</div>';
+    }
+  }
+
   // --- Compose / Reply / Refresh ---
   function openCompose(replyTo) {
     let url = 'https://e.mail.ru/?view=cm&fs=1&tf=1';
     if (replyTo) {
-      const to = extractEmail(replyTo.from) || '';
+      const rawFrom = (replyTo.from || '').trim();
+      let to = extractEmail(rawFrom) || '';
+      if (!to && rawFrom) {
+        to = rawFrom;
+      }
       const subject = (replyTo.subject || '').trim();
       const su = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
       const body = `\n\n${new Date().toISOString()} <${to}>:\n${replyTo.summary || ''}`;
       url = `https://e.mail.ru/?view=cm&tf=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
     }
-    window.open(url, '_blank');
+    try {
+      chrome.tabs.create({ url });
+    } catch (e) {
+      console.error('openCompose failed:', e);
+      window.open(url, '_blank');
+    }
   }
 
   document.getElementById('compose-btn')?.addEventListener('click', () => openCompose());
@@ -173,43 +210,87 @@ function createMessageElement(message, avatarUrl) {
   const avatarImg = avatarUrl
     ? `<img class="avatar-img" src="${avatarUrl}" alt="" loading="lazy">`
     : '';
+  const safeLink = message.link || '#';
+  const safeSubject = message.subject || '';
+  const safeFrom = message.from || '';
+  const safeSummary = message.summary || '';
   item.innerHTML = `
     <div class="msg-header">
       <span class="msg-from">
-        <span class="avatar" aria-label="Avatar for ${message.from}">
+        <span class="avatar" aria-label="Avatar for ${safeFrom.replace(/"/g, '&quot;')}">
           ${avatarImg}
           <span class="avatar-initials">${initials}</span>
         </span>
-        <span>${message.from}</span>
+        <span>${safeFrom}</span>
       </span>
       <span class="msg-timestamp" aria-label="Message timestamp">${formatRelativeTime(message.timestamp)}</span>
-      <span class="msg-subject">${message.subject}</span>
+      <span class="msg-subject">${safeSubject}</span>
     </div>
     <div class="msg-actions">
-      <a class="openLink" href="${message.link}" target="_blank" title="Открыть письмо">Открыть</a>
-      <button class="reply-btn" data-email="${encodeURIComponent(message.from)}" data-subject="${encodeURIComponent(message.subject)}" data-summary="${encodeURIComponent(message.summary || '')}">Ответить</button>
+      <a class="openLink" href="${safeLink}" target="_blank" rel="noopener noreferrer" title="Открыть письмо">Открыть</a>
+      <button type="button" class="preview-btn" data-id="${message.id}" data-link="${encodeURIComponent(safeLink)}" data-subject="${encodeURIComponent(safeSubject)}">Превью</button>
+      <button type="button" class="reply-btn" data-email="${encodeURIComponent(safeFrom)}" data-subject="${encodeURIComponent(safeSubject)}" data-summary="${encodeURIComponent(safeSummary)}">Ответить</button>
     </div>
   `;
 
   const openLink = item.querySelector('.openLink');
   openLink?.addEventListener('click', (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    window.open(message.link, '_blank');
+    if (safeLink && safeLink !== '#') {
+      chrome.tabs.create({ url: safeLink });
+    }
   });
 
   const replyBtn = item.querySelector('.reply-btn');
   replyBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
     e.stopPropagation();
-    const replyPayload = {
-      from: message.from,
-      subject: message.subject,
-      summary: message.summary || '',
-    };
-    openCompose(replyPayload);
+    e.stopImmediatePropagation();
+    try {
+      chrome.runtime.sendMessage({ type: 'replyToMessage', message })
+        .then(() => {
+          console.log('Reply triggered');
+        })
+        .catch(err => {
+          console.error('Reply failed:', err);
+        });
+    } catch (err) {
+      console.error('Reply failed:', err);
+    }
   });
 
-  item.addEventListener('click', () => {
-    window.open(message.link, '_blank');
+  const previewBtn = item.querySelector('.preview-btn');
+  if (!previewBtn) {
+    const fallback = document.createElement('button');
+    fallback.type = 'button';
+    fallback.className = 'preview-btn';
+    fallback.textContent = 'Превью';
+    fallback.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      openPreview(message);
+    });
+    item.querySelector('.msg-actions')?.appendChild(fallback);
+  } else {
+    previewBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      try {
+        openPreview(message);
+      } catch (err) {
+        console.error('Preview failed:', err);
+      }
+    });
+  }
+
+  item.addEventListener('click', (e) => {
+    if (e.target.closest('.msg-actions')) return;
+    if (safeLink && safeLink !== '#') {
+      chrome.tabs.create({ url: safeLink });
+    }
   });
 
   const img = item.querySelector('.avatar-img');
