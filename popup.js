@@ -240,6 +240,9 @@ function createMessageElement(message, avatarUrl) {
       <a class="openLink" href="${safeLink}" target="_blank" rel="noopener noreferrer" title="Открыть письмо">${t('open')}</a>
       <button type="button" class="preview-btn" data-id="${message.id}" data-link="${encodeURIComponent(safeLink)}" data-subject="${encodeURIComponent(safeSubject)}">${t('preview')}</button>
       <button type="button" class="reply-btn" data-email="${encodeURIComponent(safeFrom)}" data-subject="${encodeURIComponent(safeSubject)}" data-summary="${encodeURIComponent(safeSummary)}">${t('reply')}</button>
+      <button type="button" class="delete-btn" data-message='${JSON.stringify(message).replace(/'/g, "&#39;")}'>${t('delete')}</button>
+      <button type="button" class="spam-btn" data-message='${JSON.stringify(message).replace(/'/g, "&#39;")}'>${t('spam')}</button>
+      <button type="button" class="archive-btn" data-message='${JSON.stringify(message).replace(/'/g, "&#39;")}'>${t('archive')}</button>
     </div>
   `;
 
@@ -263,10 +266,64 @@ function createMessageElement(message, avatarUrl) {
           console.log('Reply triggered');
         })
         .catch(err => {
-          console.error('Reply failed:', err);
+          console.error(t('replyFailed'), err);
         });
     } catch (err) {
-      console.error('Reply failed:', err);
+      console.error(t('replyFailed'), err);
+    }
+  });
+
+  const deleteBtn = item.querySelector('.delete-btn');
+  deleteBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    try {
+      const raw = deleteBtn.getAttribute('data-message');
+      const message = raw ? JSON.parse(raw) : null;
+      if (message) {
+        chrome.runtime.sendMessage({ type: 'deleteMessage', message })
+          .then(() => render())
+          .catch(err => console.error(t('actionFailed'), err));
+      }
+    } catch (err) {
+      console.error(t('actionFailed'), err);
+    }
+  });
+
+  const spamBtn = item.querySelector('.spam-btn');
+  spamBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    try {
+      const raw = spamBtn.getAttribute('data-message');
+      const message = raw ? JSON.parse(raw) : null;
+      if (message) {
+        chrome.runtime.sendMessage({ type: 'spamMessage', message })
+          .then(() => render())
+          .catch(err => console.error(t('actionFailed'), err));
+      }
+    } catch (err) {
+      console.error(t('actionFailed'), err);
+    }
+  });
+
+  const archiveBtn = item.querySelector('.archive-btn');
+  archiveBtn?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.stopImmediatePropagation();
+    try {
+      const raw = archiveBtn.getAttribute('data-message');
+      const message = raw ? JSON.parse(raw) : null;
+      if (message) {
+        chrome.runtime.sendMessage({ type: 'archiveMessage', message })
+          .then(() => render())
+          .catch(err => console.error(t('actionFailed'), err));
+      }
+    } catch (err) {
+      console.error(t('actionFailed'), err);
     }
   });
 

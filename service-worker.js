@@ -388,6 +388,41 @@ async function replyToMessage(message) {
   }
 }
 
+async function performAction(message, action) {
+  const url = message.link || `https://e.mail.ru/message/${encodeURIComponent(message.id)}/`;
+  const tabId = await openHiddenTab(url);
+
+  try {
+    const selectors = {
+      delete: ".button2_delete, [title*='Удалить'], .portal-menu-element_delete",
+      spam: ".button2_spam, [title*='Спам'], .portal-menu-element_spam",
+      archive: ".button2_archive, [title*='Архив'], .portal-menu-element_archive"
+    };
+    const selector = selectors[action];
+    if (!selector) throw new Error(`Unknown action: ${action}`);
+
+    await waitForSelector(tabId, selector, WAIT_LETTERS_MS);
+    await exec(tabId, () => {
+      function rc(el) {
+        ["pointerover","pointerenter","mouseover","mouseenter",
+         "pointermove","mousemove","pointerdown","mousedown",
+         "pointerup","mouseup","click"].forEach(t =>
+          el.dispatchEvent(new MouseEvent(t, {bubbles:true,cancelable:true,view:window}))
+        );
+      }
+      const btn = document.querySelector(selector);
+      if (!btn) return {ok:false, reason:`${action} button not found`};
+      rc(btn);
+      return {ok:true};
+    });
+    await new Promise(r => setTimeout(r, MARK_READ_DELAY_MS));
+  } catch(e) {
+    console.error(`performAction ${action} error:`, e);
+  } finally {
+    try { await chrome.tabs.remove(tabId); } catch {}
+  }
+}
+
 async function markAllReadInList(url) {
   const tabId = await openHiddenTab(url);
   try {
@@ -498,6 +533,30 @@ if (msg.type === "getState") {
           sendResponse({ ok: true });
         } catch (e) {
           console.error("replyToMessage FAILED:", e);
+          sendResponse({ ok: false, error: String(e) });
+        }
+      } else if (msg.type === "deleteMessage") {
+        try {
+          await performAction(msg.message, 'delete');
+          sendResponse({ ok: true });
+        } catch (e) {
+          console.error("deleteMessage FAILED:", e);
+          sendResponse({ ok: false, error: String(e) });
+        }
+      } else if (msg.type === "spamMessage") {
+        try {
+          await performAction(msg.message, 'spam');
+          sendResponse({ ok: true });
+        } catch (e) {
+          console.error("spamMessage FAILED:", e);
+          sendResponse({ ok: false, error: String(e) });
+        }
+      } else if (msg.type === "archiveMessage") {
+        try {
+          await performAction(msg.message, 'archive');
+          sendResponse({ ok: true });
+        } catch (e) {
+          console.error("archiveMessage FAILED:", e);
           sendResponse({ ok: false, error: String(e) });
         }
       }
