@@ -8,6 +8,7 @@
 
 import { validateEmail } from "./src/domains.js";
 import { fetchUnreadList, summarizeAccounts } from "./src/mailru-api.js";
+import { getSettings, playSoundFromSettings, previewSound } from "./src/sound.js";
 
 const POLL_PERIOD_MINUTES = 5;
 const MIN_INTERVAL = 1;
@@ -20,6 +21,7 @@ const ACCOUNTS_KEY = "accounts";
 const LAST_MESSAGES_KEY = "lastMessages";
 const CACHE_STORAGE_KEY = "cache-messages";
 const LAST_ERROR_KEY = "mailru.check.error";
+const PREVIOUS_TOTAL_KEY = "previousTotalUnread";
 
 chrome.runtime.onInstalled.addListener(() => {
   ensureAlarm();
@@ -125,18 +127,30 @@ chrome.runtime.onStartup.addListener(async () => {
 // ---- Core polling ----
 async function pollAll() {
   let hadError = false;
-  
+
   try {
+    const settings = await getSettings();
+    const soundEnabled = settings?.enabled === true;
+
+    let previousTotalUnread = 0;
+    try {
+      const stored = await chrome.storage.local.get(PREVIOUS_TOTAL_KEY);
+      previousTotalUnread = typeof stored[PREVIOUS_TOTAL_KEY] === 'number' ? stored[PREVIOUS_TOTAL_KEY] : 0;
+    } catch {
+      previousTotalUnread = 0;
+    }
+
     const { [ACCOUNTS_KEY]: accounts = [] } = await chrome.storage.local.get(ACCOUNTS_KEY);
-    
+
     if (!accounts.length) {
       console.error("pollAll error: нет подключенных аккаунтов");
       await chrome.action.setBadgeText({ text: "" });
       await chrome.action.setIcon({ path: "img/48_ico_panel.png" });
       await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: {} });
+      await chrome.storage.local.set({ [PREVIOUS_TOTAL_KEY]: 0 });
       return;
     }
-    
+
     let totalUnread = 0;
     const byEmail = {};
     const resultsByEmail = {};
@@ -145,14 +159,12 @@ async function pollAll() {
       const email = typeof acc === "string" ? acc : acc.email;
       if (!email) continue;
 
-      // Привязываем ящик к каждому сообщению (нужно для аватаров/ссылок в popup)
       const tagAccount = (msgs) => (msgs || []).map((m) => ({ ...m, account: email }));
 
       try {
         const cacheCheck = await getCachedData(email);
 
         if (cacheCheck.success) {
-          // Use cached data
           const cached = cacheCheck.data;
           const msgs = tagAccount(cached.data?.messages);
           byEmail[email] = msgs;
@@ -163,11 +175,9 @@ async function pollAll() {
             error: null,
           };
         } else {
-          // Cache miss - fetch fresh data
           const res = await fetchUnreadList(email);
           const msgs = tagAccount(res.messages);
 
-          // Store in cache
           await storeCachedData(email, { count: res.count, messages: msgs });
 
           byEmail[email] = msgs;
@@ -187,7 +197,6 @@ async function pollAll() {
 
     await chrome.storage.local.set({ [LAST_MESSAGES_KEY]: byEmail });
 
-    // Понятное сообщение об ошибке (токен протух / API недоступен)
     if (hadError) {
       const firstErr = Object.values(summary.errors)[0] || "не удалось подключиться к почте";
       await chrome.storage.local.set({
@@ -197,7 +206,12 @@ async function pollAll() {
       await chrome.storage.local.remove(LAST_ERROR_KEY);
     }
 
-    // ---------- БЕЙДЖ И ИКОНКА ----------
+    if (!hadError && soundEnabled && totalUnread > previousTotalUnread) {
+      await playSoundFromSettings(settings);
+    }
+
+    await chrome.storage.local.set({ [PREVIOUS_TOTAL_KEY]: totalUnread });
+
     if (hadError) {
       console.error("pollAll error: не удалось подключиться к mail.ru");
       await chrome.action.setBadgeText({ text: "" });
@@ -207,11 +221,11 @@ async function pollAll() {
       await chrome.action.setBadgeText({ text: badgeText });
       await chrome.action.setBadgeBackgroundColor({ color: "#d33" });
       await chrome.action.setIcon({
-       path: {
-         16: "img/16.png",
-         48: "img/48.png",
-         128: "img/128.png",
-       },
+        path: {
+          16: "img/16.png",
+          48: "img/48.png",
+          128: "img/128.png",
+        },
       });
     }
   } catch (e) {
@@ -395,9 +409,11 @@ if (msg.type === "getState") {
           sendResponse({ ok: false, error: `Интервал должен быть от ${MIN_INTERVAL} до ${MAX_INTERVAL} минут` });
           return;
         }
-        // Применяем интервал динамически без перезагрузки расширения
         await chrome.storage.local.set({ checkInterval: minutes });
         await ensureAlarm();
+        sendResponse({ ok: true });
+      } else if (msg.type === "previewSound") {
+        await previewSound(null, msg.sound);
         sendResponse({ ok: true });
       }
     } catch (e) {

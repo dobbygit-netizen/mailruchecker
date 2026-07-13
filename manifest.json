@@ -18,7 +18,8 @@
     "cookies",
     "storage",
     "tabs",
-    "scripting"
+    "scripting",
+    "offscreen"
   ],
   "host_permissions": [
     "https://*.mail.ru/*",

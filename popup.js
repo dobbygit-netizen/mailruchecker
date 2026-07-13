@@ -16,6 +16,8 @@ async function init() {
   const checkIntervalEl = document.getElementById('check-interval');
   const intervalErrorEl = document.getElementById('interval-error');
   const saveSettingsBtn = document.getElementById('save-settings');
+  const soundSelectEl = document.getElementById('popup-sound-select');
+  const previewSoundBtn = document.getElementById('popup-preview-sound');
   const MIN_INTERVAL = 1;
   const MAX_INTERVAL = 60;
 
@@ -54,6 +56,29 @@ async function init() {
 
   settingsToggle?.addEventListener('click', () => showView('settings'));
   backBtn?.addEventListener('click', () => showView('main'));
+
+  // --- Compose / Reply / Refresh ---
+  function openCompose(replyTo) {
+    let url = 'https://e.mail.ru/?view=cm&fs=1&tf=1';
+    if (replyTo) {
+      const to = extractEmail(replyTo.from) || '';
+      const subject = (replyTo.subject || '').trim();
+      const su = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
+      const body = `\n\n${new Date().toISOString()} <${to}>:\n${replyTo.summary || ''}`;
+      url = `https://e.mail.ru/?view=cm&tf=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
+    }
+    window.open(url, '_blank');
+  }
+
+  document.getElementById('compose-btn')?.addEventListener('click', () => openCompose());
+  document.getElementById('refresh-btn')?.addEventListener('click', async () => {
+    try {
+      await chrome.runtime.sendMessage({ type: 'FORCE_CHECK' });
+      render();
+    } catch (e) {
+      console.error('Force check failed:', e);
+    }
+  });
 
   // --- Интервал проверки почты ---
   async function loadInterval() {
@@ -117,6 +142,17 @@ async function init() {
     }
   });
 
+  previewSoundBtn?.addEventListener('click', async () => {
+    const value = soundSelectEl?.value;
+    if (!value) return;
+
+    try {
+      await chrome.runtime.sendMessage({ type: 'previewSound', sound: chrome.runtime.getURL(value) });
+    } catch (e) {
+      console.error('Preview sound failed:', e);
+    }
+  });
+
   await initTheme();
 
   function showError(message) {
@@ -149,7 +185,28 @@ function createMessageElement(message, avatarUrl) {
       <span class="msg-timestamp" aria-label="Message timestamp">${formatRelativeTime(message.timestamp)}</span>
       <span class="msg-subject">${message.subject}</span>
     </div>
+    <div class="msg-actions">
+      <a class="openLink" href="${message.link}" target="_blank" title="Открыть письмо">Открыть</a>
+      <button class="reply-btn" data-email="${encodeURIComponent(message.from)}" data-subject="${encodeURIComponent(message.subject)}" data-summary="${encodeURIComponent(message.summary || '')}">Ответить</button>
+    </div>
   `;
+
+  const openLink = item.querySelector('.openLink');
+  openLink?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    window.open(message.link, '_blank');
+  });
+
+  const replyBtn = item.querySelector('.reply-btn');
+  replyBtn?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const replyPayload = {
+      from: message.from,
+      subject: message.subject,
+      summary: message.summary || '',
+    };
+    openCompose(replyPayload);
+  });
 
   item.addEventListener('click', () => {
     window.open(message.link, '_blank');

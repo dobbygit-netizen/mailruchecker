@@ -17,6 +17,8 @@
         <span>MailRU Checker</span>
       </div>
       <div class="header-actions">
+        <button id="compose-btn" class="icon-btn" aria-label="Новое письмо" title="Новое письмо">✉</button>
+        <button id="refresh-btn" class="icon-btn" aria-label="Обновить" title="Обновить">↻</button>
         <button id="settings-toggle" class="icon-btn" aria-label="Настройки" title="Настройки">⚙</button>
         <button id="theme-toggle" class="theme-toggle" aria-label="Toggle theme" title="Сменить тему">◐</button>
         <span id="badge" class="badge" aria-live="polite" aria-label="unread messages count">0</span>
@@ -77,6 +79,17 @@
         <div id="interval-error" class="error-message" aria-live="assertive" role="alert"></div>
         <div class="help-text">Допустимо от 1 до 60 минут</div>
         <button id="save-settings" class="btn primary">Сохранить настройки</button>
+      </div>
+
+      <div class="sound-section">
+        <label class="settings-label">Звуковые уведомления</label>
+        <div class="sound-row">
+          <select id="popup-sound-select" class="sound-select">
+            <option value="sound/chime.mp3">Chime</option>
+            <option value="sound/ding.ogg">Ding</option>
+          </select>
+          <button id="popup-preview-sound" class="btn secondary">Прослушать</button>
+        </div>
       </div>
     </div>
   </div>

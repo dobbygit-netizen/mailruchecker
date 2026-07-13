@@ -224,15 +224,39 @@
           <input type="checkbox" id="showNotifications" checked>
           <label for="showNotifications">Показывать уведомления о новых письмах</label>
         </div>
+      </div>
 
-        <div class="checkbox-group">
-          <input type="checkbox" id="playSound">
-          <label for="playSound">Звуковое уведомление</label>
+      <div class="section">
+        <h2>Звуковые уведомления</h2>
+        
+        <div class="form-group">
+          <div class="checkbox-group">
+            <input type="checkbox" id="playSound">
+            <label for="playSound">Включить звуковые уведомления о новых письмах</label>
+          </div>
+        </div>
+
+        <div class="form-group" id="soundSettings" style="display: none;">
+          <label for="notificationSound">Звук уведомления</label>
+          <select id="notificationSound" style="width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; margin-bottom: 10px;">
+            <option value="sound/chime.mp3">Chime (встроенный)</option>
+            <option value="sound/ding.ogg">Ding (встроенный)</option>
+            <option value="custom">Свой звук...</option>
+          </select>
+
+          <div id="customSoundSection" style="display: none; margin-top: 15px;">
+            <label for="customSoundFile">Загрузите файл (MP3, OGG, WAV)</label>
+            <input type="file" id="customSoundFile" accept="audio/mpeg,audio/ogg,audio/wav,audio/x-wav,.mp3,.ogg,.wav" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px; font-size: 14px; margin-top: 5px;">
+            <div class="help-text">Или выберите один из встроенных звуков выше</div>
+          </div>
+
+          <div style="margin-top: 15px;">
+            <button type="button" id="previewSound" class="btn btn-secondary">Воспроизвести звук</button>
+          </div>
         </div>
       </div>
-    </div>
 
-    <!-- Аккаунты -->
+      <!-- Аккаунты -->
     <div class="section">
       <h2>Аккаунты Mail.ru</h2>
       <div class="help-text">Добавьте email адреса для мониторинга</div>

@@ -103,6 +103,15 @@
   background: #999999;
 }
 
+.badge:not(.empty) {
+  animation: badge-pulse 1.5s ease-in-out 3;
+}
+
+@keyframes badge-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
 .theme-toggle {
   background: transparent;
   border: 1px solid var(--border-color);
@@ -311,6 +320,38 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.msg-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin-top: var(--space-xs);
+}
+
+.openLink {
+  font-size: 12px;
+  color: var(--link-color);
+  text-decoration: none;
+}
+
+.openLink:hover {
+  text-decoration: underline;
+}
+
+.reply-btn {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background .15s;
+}
+
+.reply-btn:hover {
+  background: var(--border-color);
 }
 
 /* Controls */

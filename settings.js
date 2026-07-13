@@ -4,19 +4,23 @@ import { validateEmail, SUPPORTED_DOMAINS } from './src/domains.js';
 function init() {
   console.log('Страница настроек загружена');
 
-  // Элементы формы
   const checkIntervalInput = document.getElementById('checkInterval');
   const showNotificationsCheckbox = document.getElementById('showNotifications');
   const playSoundCheckbox = document.getElementById('playSound');
+  const soundSettingsDiv = document.getElementById('soundSettings');
+  const notificationSoundSelect = document.getElementById('notificationSound');
+  const customSoundSection = document.getElementById('customSoundSection');
+  const customSoundFile = document.getElementById('customSoundFile');
+  const previewSoundButton = document.getElementById('previewSound');
   const accountsContainer = document.getElementById('accountsContainer');
   const addAccountButton = document.getElementById('addAccount');
   const saveButton = document.getElementById('saveSettings');
   const statusElement = document.getElementById('status');
 
-  // Загрузка текущих настроек
+  let customSoundData = null;
+
   loadSettings();
 
-  // Обработчики событий
   addAccountButton?.addEventListener('click', () => {
     addAccountField();
   });
@@ -25,10 +29,72 @@ function init() {
     await saveSettings();
   });
 
-  // Загрузка настроек из storage
+  playSoundCheckbox?.addEventListener('change', () => {
+    if (soundSettingsDiv) {
+      soundSettingsDiv.style.display = playSoundCheckbox.checked ? 'block' : 'none';
+    }
+  });
+
+  notificationSoundSelect?.addEventListener('change', () => {
+    if (customSoundSection) {
+      customSoundSection.style.display = notificationSoundSelect.value === 'custom' ? 'block' : 'none';
+    }
+  });
+
+  customSoundFile?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      customSoundData = reader.result;
+      showStatus('Звук загружен', 'success');
+    };
+    reader.onerror = () => {
+      showStatus('Ошибка чтения файла', 'error');
+    };
+    reader.readAsDataURL(file);
+  });
+
+  previewSoundButton?.addEventListener('click', async () => {
+    try {
+      const { soundSettings, customSound } = await chrome.storage.local.get(['soundSettings', 'customSound']);
+      let soundUrl = null;
+
+      if (notificationSoundSelect.value === 'custom') {
+        soundUrl = customSound || (soundSettings?.custom || null);
+      } else {
+        soundUrl = chrome.runtime.getURL(notificationSoundSelect.value);
+      }
+
+      if (!soundUrl) {
+        showStatus('Выберите звук или загрузите свой', 'error');
+        return;
+      }
+
+      const existingContexts = await chrome.runtime.getContexts({
+        contextTypes: ['OFFSCREEN_DOCUMENT']
+      });
+      if (existingContexts.length === 0) {
+        await chrome.offscreen.createDocument({
+          url: 'offscreen.html',
+          reasons: ['AUDIO_PLAYBACK'],
+          justification: 'Playing notification sounds for new mail'
+        });
+        await new Promise(r => setTimeout(r, 500));
+      }
+
+      chrome.runtime.sendMessage({ action: 'previewSound', sound: soundUrl });
+      showStatus('Воспроизведение...', 'success');
+    } catch (error) {
+      console.error('Ошибка воспроизведения:', error);
+      showStatus('Ошибка воспроизведения звука', 'error');
+    }
+  });
+
   async function loadSettings() {
     try {
-      const { settings } = await chrome.storage.local.get('settings');
+      const { settings, soundSettings, customSound } = await chrome.storage.local.get(['settings', 'soundSettings', 'customSound']);
 
       if (settings) {
         if (checkIntervalInput) {
@@ -36,9 +102,6 @@ function init() {
         }
         if (showNotificationsCheckbox) {
           showNotificationsCheckbox.checked = settings.showNotifications !== false;
-        }
-        if (playSoundCheckbox) {
-          playSoundCheckbox.checked = settings.playSound === true;
         }
 
         if (accountsContainer) {
@@ -54,13 +117,31 @@ function init() {
       } else {
         addAccountField();
       }
+
+      const soundEnabled = soundSettings?.enabled === true;
+      const builtIn = soundSettings?.builtIn || 'sound/chime.mp3';
+
+      if (playSoundCheckbox) {
+        playSoundCheckbox.checked = soundEnabled;
+      }
+      if (soundSettingsDiv) {
+        soundSettingsDiv.style.display = soundEnabled ? 'block' : 'none';
+      }
+      if (notificationSoundSelect) {
+        notificationSoundSelect.value = builtIn;
+        if (customSoundSection) {
+          customSoundSection.style.display = builtIn === 'custom' ? 'block' : 'none';
+        }
+      }
+      if (builtIn === 'custom' && customSound) {
+        customSoundData = customSound;
+      }
     } catch (error) {
       console.error('Ошибка загрузки настроек:', error);
       showStatus('Ошибка загрузки настроек', 'error');
     }
   }
 
-  // Добавление поля для аккаунта
   function addAccountField(account = null) {
     const accountDiv = document.createElement('div');
     accountDiv.className = 'account-field';
@@ -91,7 +172,6 @@ function init() {
     emailInput.focus();
   }
 
-  // Сохранение настроек
   async function saveSettings() {
     try {
       saveButton.disabled = true;
@@ -99,7 +179,6 @@ function init() {
       const settings = {
         checkInterval: parseInt(checkIntervalInput.value) || 5,
         showNotifications: showNotificationsCheckbox.checked,
-        playSound: playSoundCheckbox.checked,
         accounts: []
       };
 
@@ -108,6 +187,26 @@ function init() {
         saveButton.disabled = false;
         return;
       }
+
+      if (playSoundCheckbox.checked && notificationSoundSelect.value === 'custom' && !customSoundData) {
+        showStatus('Загрузите звуковой файл для использования', 'error');
+        saveButton.disabled = false;
+        return;
+      }
+
+      const soundSettings = {
+        enabled: playSoundCheckbox.checked,
+        builtIn: notificationSoundSelect?.value || 'sound/chime.mp3',
+        custom: customSoundData
+      };
+
+      if (soundSettings.enabled && soundSettings.builtIn === 'custom' && customSoundData) {
+        await chrome.storage.local.set({ customSound: customSoundData });
+      } else {
+        await chrome.storage.local.remove('customSound');
+      }
+
+      await chrome.storage.local.set({ soundSettings });
 
       // Сбор и валидация аккаунтов (все домены экосистемы)
       const accountFields = accountsContainer.querySelectorAll('.account-email');
@@ -133,7 +232,6 @@ function init() {
 
       await chrome.storage.local.set({ settings });
 
-      // Синхронизируем с аккаунтами, которые использует service worker
       const { accounts: existing = [] } = await chrome.storage.local.get('accounts');
       const merged = [...existing];
       settings.accounts.forEach(({ email }) => {
@@ -142,11 +240,6 @@ function init() {
         }
       });
       await chrome.storage.local.set({ accounts: merged });
-
-      await chrome.runtime.sendMessage({
-        action: 'updateSettings',
-        settings
-      });
 
       showStatus('Настройки сохранены', 'success');
     } catch (error) {
