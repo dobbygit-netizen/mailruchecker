@@ -1,7 +1,9 @@
 // popup.js — интерфейс v0.0.4
 import { validateEmail, SUPPORTED_DOMAINS, DOMAIN_META, extractDomain } from './src/domains.js';
+import { t, getLang, load, setLang } from './src/i18n.js';
 
 async function init() {
+  await load();
   const badgeEl = document.getElementById('badge');
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
@@ -52,6 +54,7 @@ async function init() {
       mainView.classList.add('hidden');
       settingsView.classList.remove('hidden');
       loadInterval();
+      applyI18n();
     } else {
       settingsView.classList.add('hidden');
       mainView.classList.remove('hidden');
@@ -61,6 +64,13 @@ async function init() {
   settingsToggle?.addEventListener('click', () => showView('settings'));
   backBtn?.addEventListener('click', () => showView('main'));
 
+  function applyI18n() {
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      const key = el.getAttribute('data-i18n');
+      if (key) el.textContent = t(key);
+    });
+  }
+
   previewClose?.addEventListener('click', () => {
     previewOverlay.classList.add('hidden');
     previewBody.innerHTML = '';
@@ -68,7 +78,7 @@ async function init() {
 
   async function openPreview(message) {
     if (!message) return;
-    previewSubject.textContent = message.subject || 'Превью письма';
+    previewSubject.textContent = message.subject || t('previewSubject');
     previewBody.innerHTML = '<div class="skeleton-group"><div class="skeleton" style="height:12px;width:80%"></div><div class="skeleton" style="height:12px;width:60%"></div></div>';
     previewOverlay.classList.remove('hidden');
 
@@ -77,11 +87,11 @@ async function init() {
       if (response?.ok && response.body) {
         previewBody.innerHTML = response.body;
       } else {
-        previewBody.innerHTML = '<div style="color:var(--text-tertiary)">Не удалось загрузить тело письма</div>';
+        previewBody.innerHTML = `<div style="color:var(--text-tertiary)">${t('previewFailed')}</div>`;
       }
     } catch (e) {
       console.error('Preview failed:', e);
-      previewBody.innerHTML = '<div style="color:var(--text-tertiary)">Ошибка при загрузке preview</div>';
+      previewBody.innerHTML = `<div style="color:var(--text-tertiary)">${t('previewError')}</div>`;
     }
   }
 
@@ -148,19 +158,19 @@ async function init() {
   saveSettingsBtn?.addEventListener('click', async () => {
     const raw = Number(checkIntervalEl.value);
     if (!Number.isFinite(raw) || !Number.isInteger(raw) || raw < MIN_INTERVAL || raw > MAX_INTERVAL) {
-      showIntervalError(`Интервал должен быть целым числом от ${MIN_INTERVAL} до ${MAX_INTERVAL} минут`);
+      showIntervalError(t('intervalRange', { min: MIN_INTERVAL, max: MAX_INTERVAL }));
       return;
     }
 
     saveSettingsBtn.disabled = true;
     const prevText = saveSettingsBtn.textContent;
-    saveSettingsBtn.textContent = 'Сохранение...';
+    saveSettingsBtn.textContent = t('saving');
 
     try {
       await chrome.storage.local.set({ checkInterval: raw });
       const response = await chrome.runtime.sendMessage({ type: 'updateInterval', minutes: raw });
       if (response && response.ok) {
-        intervalErrorEl.textContent = 'Сохранено ✓';
+        intervalErrorEl.textContent = t('saved');
         intervalErrorEl.style.display = 'block';
         intervalErrorEl.style.color = 'var(--indicator-3)';
         setTimeout(() => {
@@ -169,10 +179,10 @@ async function init() {
           intervalErrorEl.style.color = '';
         }, 1500);
       } else {
-        showIntervalError(response?.error || 'Не удалось применить интервал');
+        showIntervalError(response?.error || t('applyIntervalFailed'));
       }
     } catch (e) {
-      showIntervalError('Ошибка сохранения настроек');
+      showIntervalError(t('saveError'));
     } finally {
       saveSettingsBtn.disabled = false;
       saveSettingsBtn.textContent = prevText;
@@ -186,7 +196,7 @@ async function init() {
     try {
       await chrome.runtime.sendMessage({ type: 'previewSound', sound: chrome.runtime.getURL(value) });
     } catch (e) {
-      console.error('Preview sound failed:', e);
+      console.error(t('previewSoundFailed'), e);
     }
   });
 
@@ -227,9 +237,9 @@ function createMessageElement(message, avatarUrl) {
       <span class="msg-subject">${safeSubject}</span>
     </div>
     <div class="msg-actions">
-      <a class="openLink" href="${safeLink}" target="_blank" rel="noopener noreferrer" title="Открыть письмо">Открыть</a>
-      <button type="button" class="preview-btn" data-id="${message.id}" data-link="${encodeURIComponent(safeLink)}" data-subject="${encodeURIComponent(safeSubject)}">Превью</button>
-      <button type="button" class="reply-btn" data-email="${encodeURIComponent(safeFrom)}" data-subject="${encodeURIComponent(safeSubject)}" data-summary="${encodeURIComponent(safeSummary)}">Ответить</button>
+      <a class="openLink" href="${safeLink}" target="_blank" rel="noopener noreferrer" title="Открыть письмо">${t('open')}</a>
+      <button type="button" class="preview-btn" data-id="${message.id}" data-link="${encodeURIComponent(safeLink)}" data-subject="${encodeURIComponent(safeSubject)}">${t('preview')}</button>
+      <button type="button" class="reply-btn" data-email="${encodeURIComponent(safeFrom)}" data-subject="${encodeURIComponent(safeSubject)}" data-summary="${encodeURIComponent(safeSummary)}">${t('reply')}</button>
     </div>
   `;
 
@@ -265,7 +275,7 @@ function createMessageElement(message, avatarUrl) {
     const fallback = document.createElement('button');
     fallback.type = 'button';
     fallback.className = 'preview-btn';
-    fallback.textContent = 'Превью';
+    fallback.textContent = t('preview');
     fallback.addEventListener('click', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
@@ -478,7 +488,7 @@ function formatRelativeTime(timestamp) {
     }
 
     btnAddAccount.disabled = true;
-    btnAddAccount.textContent = 'Добавление...';
+    btnAddAccount.textContent = t('adding');
 
     try {
       const response = await chrome.runtime.sendMessage({ type: 'addAccount', email });
@@ -486,14 +496,14 @@ function formatRelativeTime(timestamp) {
         newAccountEmailEl.value = '';
         render();
       } else {
-        showError(response.error || 'Ошибка при добавлении аккаунта');
+        showError(response.error || t('addAccountError'));
       }
     } catch (e) {
-      showError('Ошибка при добавлении аккаунта');
+      showError(t('addAccountError'));
     }
 
     btnAddAccount.disabled = false;
-    btnAddAccount.textContent = 'Добавить аккаунт';
+    btnAddAccount.textContent = t('addAccount');
   });
 
   // Enter key support in input

@@ -1,8 +1,10 @@
 // Mail.ru Checker - Settings Page (ES module)
 import { validateEmail, SUPPORTED_DOMAINS } from './src/domains.js';
+import { t, getLang, setLang } from './src/i18n.js';
 
-function init() {
-  console.log('Страница настроек загружена');
+async function init() {
+  await setLang(getLang());
+  console.log(t('loadError'));
 
   const checkIntervalInput = document.getElementById('checkInterval');
   const showNotificationsCheckbox = document.getElementById('showNotifications');
@@ -16,10 +18,36 @@ function init() {
   const addAccountButton = document.getElementById('addAccount');
   const saveButton = document.getElementById('saveSettings');
   const statusElement = document.getElementById('status');
+  const languageSelect = document.getElementById('languageSelect');
 
   let customSoundData = null;
 
+  function applyI18n() {
+    document.querySelector('h1').textContent = 'Mail.ru Checker - ' + t('settings');
+    document.querySelector('label[for="checkInterval"]').textContent = t('checkInterval') + ' (минуты)';
+    document.querySelector('.help-text').textContent = t('helpInterval');
+    document.querySelector('label[for="showNotifications"]').textContent = 'Показывать уведомления о новых письмах';
+    document.querySelector('label[for="playSound"]').textContent = 'Включить звуковые уведомления о новых письмах';
+    document.querySelector('label[for="notificationSound"]').textContent = t('soundNotifications');
+    document.querySelector('label[for="customSoundFile"]').textContent = 'Загрузите файл (MP3, OGG, WAV)';
+    document.querySelector('.help-text:nth-of-type(2)') && (document.querySelector('.help-text:nth-of-type(2)').textContent = 'Или выберите один из встроенных звуков выше');
+    document.getElementById('previewSound').textContent = 'Воспроизвести звук';
+    document.querySelector('.section:nth-of-type(2) h2').textContent = 'Аккаунты Mail.ru';
+    document.querySelector('.section:nth-of-type(2) .help-text').textContent = 'Добавьте email адреса для мониторинга';
+    document.getElementById('addAccount').textContent = '+ Добавить аккаунт';
+    document.getElementById('saveSettings').textContent = t('saveSettings');
+    if (languageSelect) {
+      languageSelect.value = getLang();
+    }
+  }
+
+  languageSelect?.addEventListener('change', async () => {
+    await setLang(languageSelect.value);
+    applyI18n();
+  });
+
   loadSettings();
+  applyI18n();
 
   addAccountButton?.addEventListener('click', () => {
     addAccountField();
@@ -48,10 +76,10 @@ function init() {
     const reader = new FileReader();
     reader.onloadend = () => {
       customSoundData = reader.result;
-      showStatus('Звук загружен', 'success');
+      showStatus(t('soundLoaded'), 'success');
     };
     reader.onerror = () => {
-      showStatus('Ошибка чтения файла', 'error');
+      showStatus(t('fileReadError'), 'error');
     };
     reader.readAsDataURL(file);
   });
@@ -68,7 +96,7 @@ function init() {
       }
 
       if (!soundUrl) {
-        showStatus('Выберите звук или загрузите свой', 'error');
+        showStatus(t('selectSound'), 'error');
         return;
       }
 
@@ -85,10 +113,10 @@ function init() {
       }
 
       chrome.runtime.sendMessage({ action: 'previewSound', sound: soundUrl });
-      showStatus('Воспроизведение...', 'success');
+      showStatus(t('playing'), 'success');
     } catch (error) {
       console.error('Ошибка воспроизведения:', error);
-      showStatus('Ошибка воспроизведения звука', 'error');
+      showStatus(t('playbackError'), 'error');
     }
   });
 
@@ -137,8 +165,8 @@ function init() {
         customSoundData = customSound;
       }
     } catch (error) {
-      console.error('Ошибка загрузки настроек:', error);
-      showStatus('Ошибка загрузки настроек', 'error');
+      console.error(t('loadError'), error);
+      showStatus(t('loadError'), 'error');
     }
   }
 
@@ -183,13 +211,13 @@ function init() {
       };
 
       if (settings.checkInterval < 1 || settings.checkInterval > 60) {
-        showStatus('Интервал проверки должен быть от 1 до 60 минут', 'error');
+        showStatus(t('intervalRange', { min: 1, max: 60 }), 'error');
         saveButton.disabled = false;
         return;
       }
 
       if (playSoundCheckbox.checked && notificationSoundSelect.value === 'custom' && !customSoundData) {
-        showStatus('Загрузите звуковой файл для использования', 'error');
+        showStatus(t('uploadSound'), 'error');
         saveButton.disabled = false;
         return;
       }
@@ -225,7 +253,7 @@ function init() {
       });
 
       if (hasInvalid) {
-        showStatus('Поддерживаются только домены: ' + SUPPORTED_DOMAINS.join(', '), 'error');
+        showStatus(t('unsupportedDomain', { domains: SUPPORTED_DOMAINS.join(', ') }), 'error');
         saveButton.disabled = false;
         return;
       }
@@ -241,10 +269,10 @@ function init() {
       });
       await chrome.storage.local.set({ accounts: merged });
 
-      showStatus('Настройки сохранены', 'success');
+      showStatus(t('settingsSaved'), 'success');
     } catch (error) {
-      console.error('Ошибка сохранения настроек:', error);
-      showStatus('Ошибка сохранения настроек', 'error');
+      console.error(t('saveError'), error);
+      showStatus(t('saveError'), 'error');
     } finally {
       saveButton.disabled = false;
     }

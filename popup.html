@@ -58,7 +58,7 @@
         <button id="back-btn" class="icon-btn" aria-label="Назад" title="Назад">←</button>
       </div>
       <div class="logo">
-        <span>Настройки</span>
+        <span data-i18n="settings">Настройки</span>
       </div>
     </div>
 
@@ -71,24 +71,24 @@
       </div>
 
       <div class="settings-interval">
-        <label for="check-interval" class="settings-label">Интервал проверки почты</label>
+        <label for="check-interval" class="settings-label" data-i18n="checkInterval">Интервал проверки почты</label>
         <div class="interval-row">
           <input type="number" id="check-interval" min="1" max="60" step="1" inputmode="numeric" />
-          <span class="interval-suffix">мин.</span>
+          <span class="interval-suffix" data-i18n="minutes">мин.</span>
         </div>
         <div id="interval-error" class="error-message" aria-live="assertive" role="alert"></div>
-        <div class="help-text">Допустимо от 1 до 60 минут</div>
-        <button id="save-settings" class="btn primary">Сохранить настройки</button>
+        <div class="help-text" data-i18n="helpInterval">Допустимо от 1 до 60 минут</div>
+        <button id="save-settings" class="btn primary" data-i18n="saveSettings">Сохранить настройки</button>
       </div>
 
       <div class="sound-section">
-        <label class="settings-label">Звуковые уведомления</label>
+        <label class="settings-label" data-i18n="soundNotifications">Звуковые уведомления</label>
         <div class="sound-row">
           <select id="popup-sound-select" class="sound-select">
             <option value="sound/chime.mp3">Chime</option>
             <option value="sound/ding.ogg">Ding</option>
           </select>
-          <button id="popup-preview-sound" class="btn secondary">Прослушать</button>
+          <button id="popup-preview-sound" class="btn secondary" data-i18n="previewSound">Прослушать</button>
         </div>
       </div>
     </div>
