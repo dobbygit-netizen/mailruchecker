@@ -285,7 +285,7 @@ async function getMessageBody(message) {
   const tabId = await openHiddenTab(url);
 
   try {
-    await waitForSelector(tabId, ".letter__body, .letter__content, .readarea, [data-testid='letter-body']", WAIT_LETTERS_MS);
+    await waitForSelector(tabId, ".letter__body, .letter__content, .readarea, [data-testid='letter-body'], .letter-body__body-content", WAIT_LETTERS_MS);
 
     const results = await exec(tabId, () => {
       const selectors = [
@@ -293,6 +293,7 @@ async function getMessageBody(message) {
         '.letter__content',
         '.readarea',
         "[data-testid='letter-body']",
+        '.letter-body__body-content',
         '.message__body',
         'article.letter'
       ];
