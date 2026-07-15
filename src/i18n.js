@@ -169,7 +169,10 @@ function getLang() {
 
 async function load() {
   try {
-    const result = await chrome.storage.local.get(STORAGE_KEY);
+    const result = await Promise.race([
+      chrome.storage.local.get(STORAGE_KEY),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('i18n load timeout')), 3000))
+    ]);
     if (result?.[STORAGE_KEY]?.lang) {
       currentLang = String(result[STORAGE_KEY].lang);
     }
