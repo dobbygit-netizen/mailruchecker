@@ -3,7 +3,10 @@ import { validateEmail, SUPPORTED_DOMAINS, DOMAIN_META, extractDomain } from './
 import { t, getLang, load, setLang } from './src/i18n.js';
 
 async function init() {
+  console.log('popup init start');
   await load();
+  console.log('popup init after load, lang=', getLang());
+  console.log('popup init after load, lang=', getLang());
   const badgeEl = document.getElementById('badge');
   const accountsListEl = document.getElementById('accounts-list');
   const messagesListEl = document.getElementById('messages-list');
@@ -96,6 +99,7 @@ async function init() {
       const su = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
       const body = `\n\n${new Date().toISOString()} <${to}>:\n${replyTo.summary || ''}`;
       url = `https://e.mail.ru/?view=cm&tf=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
+      console.debug('openCompose url', url);
     }
     try {
       chrome.tabs.create({ url });
@@ -200,6 +204,10 @@ async function init() {
     emailErrorEl.style.display = 'none';
   }
 
+function escapeHtml(str) {
+  return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 // Generate HTML for a single message with avatar and timestamp
 function createMessageElement(message, avatarUrl) {
   const item = document.createElement('div');
@@ -209,9 +217,10 @@ function createMessageElement(message, avatarUrl) {
     ? `<img class="avatar-img" src="${avatarUrl}" alt="" loading="lazy">`
     : '';
   const safeLink = message.link || '#';
-  const safeSubject = message.subject || '';
-  const safeFrom = message.from || '';
-  const safeSummary = message.summary || '';
+  const safeSubject = escapeHtml(message.subject || '');
+  const safeFrom = escapeHtml(message.from || '');
+  const safeSummary = escapeHtml(message.summary || '');
+  console.debug('createMessageElement', safeLink, safeSubject);
   item.innerHTML = `
     <div class="msg-header">
       <span class="msg-from">
@@ -235,15 +244,21 @@ function createMessageElement(message, avatarUrl) {
   `;
 
   const openLink = item.querySelector('.openLink');
+  console.debug('openLink', openLink);
   openLink?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    console.debug('openLink click', safeLink);
     if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink });
+      chrome.tabs.create({ url: safeLink }).catch((e) => {
+        console.error('openLink tabs.create failed:', e);
+        window.open(safeLink, '_blank');
+      });
     }
   });
 
   const replyBtn = item.querySelector('.reply-btn');
+  console.debug('replyBtn', replyBtn);
   replyBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -254,6 +269,7 @@ function createMessageElement(message, avatarUrl) {
         subject: safeSubject,
         summary: safeSummary,
       };
+      console.debug('reply click', replyPayload);
       openCompose(replyPayload);
     } catch (err) {
       console.error(t('replyFailed'), err);
@@ -261,42 +277,62 @@ function createMessageElement(message, avatarUrl) {
   });
 
   const deleteBtn = item.querySelector('.delete-btn');
+  console.debug('deleteBtn', deleteBtn);
   deleteBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    console.debug('delete click', safeLink);
     if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink });
+      chrome.tabs.create({ url: safeLink }).catch((e) => {
+        console.error('delete tabs.create failed:', e);
+        window.open(safeLink, '_blank');
+      });
     }
   });
 
   const spamBtn = item.querySelector('.spam-btn');
+  console.debug('spamBtn', spamBtn);
   spamBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    console.debug('spam click', safeLink);
     if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink });
+      chrome.tabs.create({ url: safeLink }).catch((e) => {
+        console.error('spam tabs.create failed:', e);
+        window.open(safeLink, '_blank');
+      });
     }
   });
 
   const archiveBtn = item.querySelector('.archive-btn');
+  console.debug('archiveBtn', archiveBtn);
   archiveBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    console.debug('archive click', safeLink);
     if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink });
+      chrome.tabs.create({ url: safeLink }).catch((e) => {
+        console.error('archive tabs.create failed:', e);
+        window.open(safeLink, '_blank');
+      });
     }
   });
 
   const previewBtn = item.querySelector('.preview-btn');
+  console.debug('previewBtn', previewBtn);
   previewBtn?.addEventListener('click', (e) => {
     e.preventDefault();
     e.stopPropagation();
     e.stopImmediatePropagation();
+    console.debug('preview click', safeLink);
     if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink });
+      chrome.tabs.create({ url: safeLink }).catch((e) => {
+        console.error('preview tabs.create failed:', e);
+        window.open(safeLink, '_blank');
+      });
     }
   });
 
@@ -400,75 +436,28 @@ function formatRelativeTime(timestamp) {
 
   async function render() {
     try {
+      console.log('render start');
       const { accounts = [], cache = {} } = await chrome.runtime.sendMessage({ type: 'getState' });
       const { 'mailru.check.error': apiError } = await chrome.storage.local.get('mailru.check.error');
-      const errorBanner = document.getElementById('api-error');
-      if (errorBanner) {
-        if (apiError) {
-          errorBanner.textContent = apiError;
-          errorBanner.style.display = 'block';
-        } else {
-          errorBanner.style.display = 'none';
-        }
-      }
-      
-      // Update badge
-      let total = 0;
-      for (const email in cache) total += cache[email]?.length || 0;
-      badgeEl.textContent = total > 999 ? '999+' : total;
-      badgeEl.classList.toggle('empty', total === 0);
-
-      // Fetch tokens for all accounts to build avatar URLs
-      const accountEmails = accounts.map(acc => typeof acc === 'string' ? acc : acc.email);
-      const tokenPromises = accountEmails.map(async email => {
-        try {
-          return [email, await fetchToken(email)];
-        } catch {
-          return [email, null];
-        }
-      });
-      const tokenEntries = await Promise.all(tokenPromises);
-      const tokenMap = Object.fromEntries(tokenEntries);
-
-      accountsListEl.innerHTML = '';
-      accounts.forEach(acc => {
-        const email = typeof acc === 'string' ? acc : acc.email;
-        const domain = extractDomain(email);
-        const meta = DOMAIN_META[domain] || { label: domain, color: '#888' };
-
-        const div = document.createElement('div');
-        div.className = 'account-item';
-
-        const label = document.createElement('span');
-        label.className = 'domain-label';
-        label.textContent = meta.label;
-        label.style.backgroundColor = meta.color;
-
-        const text = document.createElement('span');
-        text.className = 'account-email-text';
-        text.textContent = email;
-
-        div.appendChild(label);
-        div.appendChild(text);
-        accountsListEl.appendChild(div);
-      });
-
+      ...
       const messagesToDisplay = Object.values(cache).flat();
-       
-       const skeletonGroup = document.querySelector('.skeleton-group');
-       if (skeletonGroup) {
-         skeletonGroup.style.display = 'none';
-       }
-       
-       const displayMessageElements = messagesToDisplay.map(msg => {
-         const accountEmail = msg.account || '';
-         const token = tokenMap[accountEmail] || null;
-         const avatarUrl = buildAvatarUrl(accountEmail, msg.from, token);
-         return createMessageElement(msg, avatarUrl);
-       });
-       
-       messagesListEl.innerHTML = '';
-       messagesListEl.append(...displayMessageElements);
+      console.log('render messages count', messagesToDisplay.length);
+      messagesToDisplay.forEach((m, i) => console.log('render msg', i, 'link=', m.link, 'subject=', m.subject));
+      
+        const skeletonGroup = document.querySelector('.skeleton-group');
+        if (skeletonGroup) {
+          skeletonGroup.style.display = 'none';
+        }
+        
+        const displayMessageElements = messagesToDisplay.map(msg => {
+          const accountEmail = msg.account || '';
+          const token = tokenMap[accountEmail] || null;
+          const avatarUrl = buildAvatarUrl(accountEmail, msg.from, token);
+          return createMessageElement(msg, avatarUrl);
+        });
+        
+        messagesListEl.innerHTML = '';
+        messagesListEl.append(...displayMessageElements);
 
     } catch (e) {
       console.warn('Popup render error:', e);
@@ -527,3 +516,11 @@ if (document.readyState === 'loading') {
 } else {
   init();
 }
+
+window.addEventListener('error', (e) => {
+  console.error('GLOBAL ERROR', e.message, e.filename, e.lineno);
+});
+
+window.addEventListener('unhandledrejection', (e) => {
+  console.error('UNHANDLED REJECTION', e.reason);
+});
