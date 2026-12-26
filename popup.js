@@ -86,36 +86,30 @@ async function init() {
     }
   }
 
-  // --- Compose / Reply / Refresh ---
-  function openCompose(replyTo) {
-    let url = 'https://e.mail.ru/?view=cm&fs=1&tf=1';
-    if (replyTo) {
-      const rawFrom = (replyTo.from || '').trim();
-      let to = extractEmail(rawFrom) || '';
-      if (!to && rawFrom) {
-        to = rawFrom;
-      }
-      const subject = (replyTo.subject || '').trim();
-      const su = subject.startsWith('Re: ') ? subject : `Re: ${subject}`;
-      const body = `\n\n${new Date().toISOString()} <${to}>:\n${replyTo.summary || ''}`;
-      url = `https://e.mail.ru/?view=cm&tf=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`;
-      console.debug('openCompose url', url);
-    }
+  // --- Header actions / Refresh ---
+  function openMail() {
+    const url = 'https://e.mail.ru/';
     try {
-      chrome.tabs.create({ url });
+      const result = chrome.tabs.create({ url });
+      if (result && typeof result.catch === 'function') {
+        result.catch((e) => {
+          console.error('open mail tabs.create failed:', e);
+          window.open(url, '_blank');
+        });
+      }
     } catch (e) {
-      console.error('openCompose failed:', e);
+      console.error('open mail failed:', e);
       window.open(url, '_blank');
     }
   }
 
-  document.getElementById('compose-btn')?.addEventListener('click', () => openCompose());
+  document.getElementById('compose-btn')?.addEventListener('click', openMail);
   document.getElementById('refresh-btn')?.addEventListener('click', async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'FORCE_CHECK' });
+      await chrome.runtime.sendMessage({ type: 'checkNow' });
       render();
     } catch (e) {
-      console.error('Force check failed:', e);
+      console.error('Check now failed:', e);
     }
   });
 
@@ -237,9 +231,9 @@ function createMessageElement(message, avatarUrl) {
       <a class="openLink" href="${safeLink}" target="_blank" rel="noopener noreferrer" title="Открыть письмо">${t('open')}</a>
       <button type="button" class="preview-btn" data-id="${message.id}" data-link="${encodeURIComponent(safeLink)}" data-subject="${encodeURIComponent(safeSubject)}">${t('preview')}</button>
       <button type="button" class="reply-btn" data-email="${encodeURIComponent(safeFrom)}" data-subject="${encodeURIComponent(safeSubject)}" data-summary="${encodeURIComponent(safeSummary)}">${t('reply')}</button>
-      <button type="button" class="delete-btn">${t('delete')}</button>
-      <button type="button" class="spam-btn">${t('spam')}</button>
-      <button type="button" class="archive-btn">${t('archive')}</button>
+      <button type="button" class="delete-btn" data-id="${message.id}">${t('delete')}</button>
+      <button type="button" class="spam-btn" data-id="${message.id}">${t('spam')}</button>
+      <button type="button" class="archive-btn" data-id="${message.id}">${t('archive')}</button>
     </div>
   `;
 
@@ -260,79 +254,60 @@ function createMessageElement(message, avatarUrl) {
   const replyBtn = item.querySelector('.reply-btn');
   console.debug('replyBtn', replyBtn);
   replyBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    try {
-      const replyPayload = {
-        from: safeFrom,
-        subject: safeSubject,
-        summary: safeSummary,
-      };
-      console.debug('reply click', replyPayload);
-      openCompose(replyPayload);
-    } catch (err) {
-      console.error(t('replyFailed'), err);
+    e.preventDefault();
+    console.debug('reply click', message.id);
+    const replyResponse = chrome.runtime.sendMessage({ type: 'reply', id: message.id });
+    if (replyResponse && typeof replyResponse.catch === 'function') {
+      replyResponse.catch((err) => console.error('reply failed:', err));
     }
   });
 
   const deleteBtn = item.querySelector('.delete-btn');
   console.debug('deleteBtn', deleteBtn);
   deleteBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    console.debug('delete click', safeLink);
-    if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink }).catch((e) => {
-        console.error('delete tabs.create failed:', e);
-        window.open(safeLink, '_blank');
-      });
+    e.preventDefault();
+    console.debug('delete click', message.id);
+    const deleteResponse = chrome.runtime.sendMessage({ type: 'delete', id: message.id });
+    if (deleteResponse && typeof deleteResponse.catch === 'function') {
+      deleteResponse.catch((err) => console.error('delete failed:', err));
     }
   });
 
   const spamBtn = item.querySelector('.spam-btn');
   console.debug('spamBtn', spamBtn);
   spamBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    console.debug('spam click', safeLink);
-    if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink }).catch((e) => {
-        console.error('spam tabs.create failed:', e);
-        window.open(safeLink, '_blank');
-      });
+    e.preventDefault();
+    console.debug('spam click', message.id);
+    const spamResponse = chrome.runtime.sendMessage({ type: 'spam', id: message.id });
+    if (spamResponse && typeof spamResponse.catch === 'function') {
+      spamResponse.catch((err) => console.error('spam failed:', err));
     }
   });
 
   const archiveBtn = item.querySelector('.archive-btn');
   console.debug('archiveBtn', archiveBtn);
   archiveBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    console.debug('archive click', safeLink);
-    if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink }).catch((e) => {
-        console.error('archive tabs.create failed:', e);
-        window.open(safeLink, '_blank');
-      });
+    e.preventDefault();
+    console.debug('archive click', message.id);
+    const archiveResponse = chrome.runtime.sendMessage({ type: 'archive', id: message.id });
+    if (archiveResponse && typeof archiveResponse.catch === 'function') {
+      archiveResponse.catch((err) => console.error('archive failed:', err));
     }
   });
 
   const previewBtn = item.querySelector('.preview-btn');
   console.debug('previewBtn', previewBtn);
   previewBtn?.addEventListener('click', (e) => {
-    e.preventDefault();
     e.stopPropagation();
-    e.stopImmediatePropagation();
-    console.debug('preview click', safeLink);
-    if (safeLink && safeLink !== '#') {
-      chrome.tabs.create({ url: safeLink }).catch((e) => {
-        console.error('preview tabs.create failed:', e);
-        window.open(safeLink, '_blank');
-      });
+    e.preventDefault();
+    console.debug('preview click', message.id);
+    const previewResponse = chrome.runtime.sendMessage({ type: 'preview', id: message.id });
+    if (previewResponse && typeof previewResponse.catch === 'function') {
+      previewResponse.catch((err) => console.error('preview failed:', err));
     }
   });
 
@@ -465,6 +440,10 @@ function formatRelativeTime(timestamp) {
         
         messagesListEl.innerHTML = '';
         messagesListEl.append(...displayMessageElements);
+        if (badgeEl) {
+          const totalUnread = messagesToDisplay.length;
+          badgeEl.textContent = totalUnread > 999 ? '999+' : String(totalUnread);
+        }
 
     } catch (e) {
       console.warn('Popup render error:', e);

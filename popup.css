@@ -640,3 +640,35 @@
   display: none !important;
 }
 
+/* Checker Plus-inspired popup redesign */
+body, .popup { background: #ffffff; font-family: system-ui, -apple-system, sans-serif; }
+.message-item { border-radius: 10px; padding: 10px 12px; border-bottom: 1px solid #e0e0e0; margin: 0; }
+.message-item:last-child { border-bottom: none; }
+.avatar { width: 36px; height: 36px; border: 1px solid #e0e0e0; border-radius: 50%; }
+.msg-from { font-size: 14px; color: #202124; font-weight: 500; }
+.msg-subject { font-size: 13px; color: #5f6368; }
+.msg-timestamp { font-size: 12px; color: #80868b; text-align: right; margin-left: auto; }
+button, .btn, .icon-btn, .reply-btn, .preview-btn { border-radius: 6px; }
+button:hover, .btn:hover, .icon-btn:hover, .reply-btn:hover, .preview-btn:hover { background: rgba(0,0,0,0.06); }
+.msg-actions button {
+  background: var(--bg-card);
+  color: var(--text-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+  padding: 2px 8px;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .15s;
+}
+.msg-actions button:hover {
+  background: var(--bg-hover);
+}
+.message-item.unread .msg-from { font-weight: 700; }
+.message-item.unread { border-left: 3px solid #1a73e8; padding-left: 9px; }
+[data-theme="dark"] body, [data-theme="dark"] .popup { background: #ffffff; }
+[data-theme="dark"] .message-item { border-bottom: 1px solid #e0e0e0; }
+[data-theme="dark"] .message-item:last-child { border-bottom: none; }
+[data-theme="dark"] .avatar { border: 1px solid #e0e0e0; }
+[data-theme="dark"] .msg-from { color: #202124; }
+[data-theme="dark"] .msg-subject { color: #5f6368; }
+[data-theme="dark"] .msg-timestamp { color: #80868b; }
