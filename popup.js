@@ -439,7 +439,14 @@ function formatRelativeTime(timestamp) {
       console.log('render start');
       const { accounts = [], cache = {} } = await chrome.runtime.sendMessage({ type: 'getState' });
       const { 'mailru.check.error': apiError } = await chrome.storage.local.get('mailru.check.error');
-      ...
+      const tokenMap = {};
+      for (const accountEmail of accounts) {
+        try {
+          tokenMap[accountEmail] = await fetchToken(accountEmail);
+        } catch {
+          tokenMap[accountEmail] = null;
+        }
+      }
       const messagesToDisplay = Object.values(cache).flat();
       console.log('render messages count', messagesToDisplay.length);
       messagesToDisplay.forEach((m, i) => console.log('render msg', i, 'link=', m.link, 'subject=', m.subject));
