@@ -74,6 +74,27 @@ async function init() {
     });
   }
 
+  const SEND_TIMEOUT_MS = 8000;
+
+  async function sendMessageWithTimeout(message) {
+    const timeout = new Promise((_, reject) => {
+      setTimeout(() => reject(new Error(`Сервис-воркер не ответил за ${SEND_TIMEOUT_MS} мс`)), SEND_TIMEOUT_MS);
+    });
+    return Promise.race([chrome.runtime.sendMessage(message), timeout]);
+  }
+
+  function showGlobalError(message) {
+    const el = document.getElementById('api-error');
+    if (!el) {
+      return;
+    }
+    el.textContent = message;
+    el.style.display = 'block';
+    setTimeout(() => {
+      el.style.display = 'none';
+    }, 5000);
+  }
+
   previewClose?.addEventListener('click', () => {
     previewOverlay.classList.add('hidden');
     previewBody.innerHTML = '';
@@ -106,10 +127,11 @@ async function init() {
   document.getElementById('compose-btn')?.addEventListener('click', openMail);
   document.getElementById('refresh-btn')?.addEventListener('click', async () => {
     try {
-      await chrome.runtime.sendMessage({ type: 'checkNow' });
+      await sendMessageWithTimeout({ type: 'checkNow' });
       render();
     } catch (e) {
       console.error('Check now failed:', e);
+      showGlobalError('Не удалось обновить почту: ' + String(e.message || e));
     }
   });
 
@@ -154,7 +176,7 @@ async function init() {
 
     try {
       await chrome.storage.local.set({ checkInterval: raw });
-      const response = await chrome.runtime.sendMessage({ type: 'updateInterval', minutes: raw });
+      const response = await sendMessageWithTimeout({ type: 'updateInterval', minutes: raw });
       if (response && response.ok) {
         intervalErrorEl.textContent = t('saved');
         intervalErrorEl.style.display = 'block';
@@ -180,7 +202,7 @@ async function init() {
     if (!value) return;
 
     try {
-      await chrome.runtime.sendMessage({ type: 'previewSound', sound: chrome.runtime.getURL(value) });
+      await sendMessageWithTimeout({ type: 'previewSound', sound: chrome.runtime.getURL(value) });
     } catch (e) {
       console.error(t('previewSoundFailed'), e);
     }
@@ -253,61 +275,96 @@ function createMessageElement(message, avatarUrl) {
 
   const replyBtn = item.querySelector('.reply-btn');
   console.debug('replyBtn', replyBtn);
-  replyBtn?.addEventListener('click', (e) => {
+  replyBtn?.addEventListener('click', async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.debug('reply click', message.id);
-    const replyResponse = chrome.runtime.sendMessage({ type: 'reply', id: message.id });
-    if (replyResponse && typeof replyResponse.catch === 'function') {
-      replyResponse.catch((err) => console.error('reply failed:', err));
+    try {
+      const response = await sendMessageWithTimeout({ type: 'reply', id: message.id });
+      if (response && response.ok) {
+        await render();
+      } else {
+        showGlobalError(response?.error || 'Не удалось отправить ответ');
+      }
+    } catch (err) {
+      console.error('reply failed:', err);
+      showGlobalError('Ошибка при ответе: ' + String(err.message || err));
     }
   });
 
   const deleteBtn = item.querySelector('.delete-btn');
   console.debug('deleteBtn', deleteBtn);
-  deleteBtn?.addEventListener('click', (e) => {
+  deleteBtn?.addEventListener('click', async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.debug('delete click', message.id);
-    const deleteResponse = chrome.runtime.sendMessage({ type: 'delete', id: message.id });
-    if (deleteResponse && typeof deleteResponse.catch === 'function') {
-      deleteResponse.catch((err) => console.error('delete failed:', err));
+    try {
+      const response = await sendMessageWithTimeout({ type: 'delete', id: message.id });
+      if (response && response.ok) {
+        await render();
+      } else {
+        showGlobalError(response?.error || 'Не удалось удалить письмо');
+      }
+    } catch (err) {
+      console.error('delete failed:', err);
+      showGlobalError('Ошибка при удалении: ' + String(err.message || err));
     }
   });
 
   const spamBtn = item.querySelector('.spam-btn');
   console.debug('spamBtn', spamBtn);
-  spamBtn?.addEventListener('click', (e) => {
+  spamBtn?.addEventListener('click', async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.debug('spam click', message.id);
-    const spamResponse = chrome.runtime.sendMessage({ type: 'spam', id: message.id });
-    if (spamResponse && typeof spamResponse.catch === 'function') {
-      spamResponse.catch((err) => console.error('spam failed:', err));
+    try {
+      const response = await sendMessageWithTimeout({ type: 'spam', id: message.id });
+      if (response && response.ok) {
+        await render();
+      } else {
+        showGlobalError(response?.error || 'Не удалось пометить как спам');
+      }
+    } catch (err) {
+      console.error('spam failed:', err);
+      showGlobalError('Ошибка при пометке как спам: ' + String(err.message || err));
     }
   });
 
   const archiveBtn = item.querySelector('.archive-btn');
   console.debug('archiveBtn', archiveBtn);
-  archiveBtn?.addEventListener('click', (e) => {
+  archiveBtn?.addEventListener('click', async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.debug('archive click', message.id);
-    const archiveResponse = chrome.runtime.sendMessage({ type: 'archive', id: message.id });
-    if (archiveResponse && typeof archiveResponse.catch === 'function') {
-      archiveResponse.catch((err) => console.error('archive failed:', err));
+    try {
+      const response = await sendMessageWithTimeout({ type: 'archive', id: message.id });
+      if (response && response.ok) {
+        await render();
+      } else {
+        showGlobalError(response?.error || 'Не удалось archive письмо');
+      }
+    } catch (err) {
+      console.error('archive failed:', err);
+      showGlobalError('Ошибка при архивации: ' + String(err.message || err));
     }
   });
 
   const previewBtn = item.querySelector('.preview-btn');
   console.debug('previewBtn', previewBtn);
-  previewBtn?.addEventListener('click', (e) => {
+  previewBtn?.addEventListener('click', async (e) => {
     e.stopPropagation();
     e.preventDefault();
     console.debug('preview click', message.id);
-    const previewResponse = chrome.runtime.sendMessage({ type: 'preview', id: message.id });
-    if (previewResponse && typeof previewResponse.catch === 'function') {
-      previewResponse.catch((err) => console.error('preview failed:', err));
+    try {
+      const response = await sendMessageWithTimeout({ type: 'preview', id: message.id });
+      if (response && response.ok) {
+        await render();
+      } else {
+        showGlobalError(response?.error || 'Не удалось открыть предпросмотр');
+      }
+    } catch (err) {
+      console.error('preview failed:', err);
+      showGlobalError('Ошибка при открытии предпросмотра: ' + String(err.message || err));
     }
   });
 
@@ -411,7 +468,6 @@ function formatRelativeTime(timestamp) {
 
   async function render() {
     try {
-      console.log('render start');
       const { accounts = [], cache = {} } = await chrome.runtime.sendMessage({ type: 'getState' });
       const { 'mailru.check.error': apiError } = await chrome.storage.local.get('mailru.check.error');
       const tokenMap = {};
@@ -423,9 +479,7 @@ function formatRelativeTime(timestamp) {
         }
       }
       const messagesToDisplay = Object.values(cache).flat();
-      console.log('render messages count', messagesToDisplay.length);
-      messagesToDisplay.forEach((m, i) => console.log('render msg', i, 'link=', m.link, 'subject=', m.subject));
-      
+
         const skeletonGroup = document.querySelector('.skeleton-group');
         if (skeletonGroup) {
           skeletonGroup.style.display = 'none';
@@ -470,7 +524,7 @@ function formatRelativeTime(timestamp) {
     btnAddAccount.textContent = t('adding');
 
     try {
-      const response = await chrome.runtime.sendMessage({ type: 'addAccount', email });
+      const response = await sendMessageWithTimeout({ type: 'addAccount', email });
       if (response.ok) {
         newAccountEmailEl.value = '';
         render();
